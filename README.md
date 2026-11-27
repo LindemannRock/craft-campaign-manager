@@ -455,6 +455,22 @@ Event::on(
 
 ## Troubleshooting
 
+### Campaign Names Appear in the Wrong Language
+
+On **Campaign Manager → Recipients**, each row and its exported campaign name
+use the recipient's site. Select a site to show that site's campaign titles in
+the campaign filter too. With **All Sites**, rows keep their own language; the
+campaign filter shows one title per campaign, preferring your current site when
+you can edit it, then another editable site where the campaign exists.
+
+If English recipients show an Arabic campaign name, open the campaign on each
+site and check its saved title. When those titles and the recipient sites are
+correct, update Campaign Manager to a package containing the recipient
+localization fix and reload the page. Earlier versions could display the current
+site's title for recipients from another site. No reimport or data repair is
+needed for this display issue. Existing exported files and historical activity
+logs are not rewritten; export again to obtain corrected campaign names.
+
 ### Invitations Not Sending
 
 1. **Check SMS Manager is configured**: Ensure providers and sender IDs are set up

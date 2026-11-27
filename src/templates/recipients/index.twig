@@ -206,7 +206,7 @@
 
 {% block tableRow %}
     {# Get campaign and site from pre-fetched maps (controller batched the queries) #}
-    {% set campaign = campaignMap[item.campaignId] ?? null %}
+    {% set campaign = campaignMap[item.campaignId][item.siteId] ?? null %}
     {% set site = siteMap[item.siteId] ?? null %}
 
     {# Determine status #}

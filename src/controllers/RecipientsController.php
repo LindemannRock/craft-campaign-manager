@@ -17,6 +17,7 @@ use lindemannrock\base\helpers\DateRangeHelper;
 use lindemannrock\base\helpers\ExportHelper;
 use lindemannrock\base\helpers\GeoHelper;
 use lindemannrock\campaignmanager\CampaignManager;
+use lindemannrock\campaignmanager\elements\Campaign;
 use lindemannrock\campaignmanager\exceptions\InvalidInvitationDelayException;
 use lindemannrock\campaignmanager\helpers\InvitationScheduleHelper;
 use lindemannrock\campaignmanager\helpers\PhoneHelper;
@@ -88,10 +89,21 @@ class RecipientsController extends Controller
         $limit = max(1, (int) ($settings->itemsPerPage ?? 50));
         $offset = ($page - 1) * $limit;
 
+        // Scope to editable sites. `siteFilter` is validated against the
+        // editable-sites allowlist below before reaching SQL.
+        $editableSiteIds = Craft::$app->getSites()->getEditableSiteIds();
+        if ($siteFilter !== 'all') {
+            $siteId = (int) $siteFilter;
+            if (!in_array($siteId, $editableSiteIds, true)) {
+                throw new \yii\web\ForbiddenHttpException(Craft::t('campaign-manager', 'User does not have permission to view recipients for this site.'));
+            }
+        }
+
         // Get campaigns for filter dropdown (scoped to editable sites)
-        $campaigns = \lindemannrock\campaignmanager\elements\Campaign::find()
-            ->siteId(Craft::$app->getSites()->getEditableSiteIds())
+        $campaigns = $editableSiteIds === [] ? [] : \lindemannrock\campaignmanager\elements\Campaign::find()
+            ->siteId($siteFilter === 'all' ? $editableSiteIds : [(int)$siteFilter])
             ->status(null)
+            ->preferSites($this->campaignSitePreference($editableSiteIds))
             ->unique()
             ->all();
 
@@ -112,23 +124,12 @@ class RecipientsController extends Controller
         }
 
         // ---- Load + filter ------------------------------------------------
-        $query = RecipientRecord::find();
+        $query = RecipientRecord::find()->where([
+            'siteId' => $siteFilter === 'all' ? $editableSiteIds : [(int)$siteFilter],
+        ]);
 
         if ($campaignFilter !== 'all') {
             $query->andWhere(['campaignId' => $campaignFilter]);
-        }
-
-        // Scope to editable sites. `siteFilter` is validated against the
-        // editable-sites allowlist below before reaching SQL.
-        $editableSiteIds = Craft::$app->getSites()->getEditableSiteIds();
-        if ($siteFilter !== 'all') {
-            $siteId = (int) $siteFilter;
-            if (!in_array($siteId, $editableSiteIds, true)) {
-                throw new \yii\web\ForbiddenHttpException(Craft::t('campaign-manager', 'User does not have permission to view recipients for this site.'));
-            }
-            $query->andWhere(['siteId' => $siteId]);
-        } else {
-            $query->andWhere(['siteId' => $editableSiteIds]);
         }
 
         if ($statusFilter === 'pending') {
@@ -204,16 +205,7 @@ class RecipientsController extends Controller
             }
         }
 
-        $campaignMap = [];
-        if ($campaignIds !== []) {
-            $campaigns = \lindemannrock\campaignmanager\elements\Campaign::find()
-                ->id(array_keys($campaignIds))
-                ->status(null)
-                ->all();
-            foreach ($campaigns as $campaign) {
-                $campaignMap[$campaign->id] = $campaign;
-            }
-        }
+        $campaignMap = $this->loadCampaignVariants(array_keys($campaignIds), array_keys($siteIds));
 
         $siteMap = [];
         foreach (array_keys($siteIds) as $sId) {
@@ -330,28 +322,14 @@ class RecipientsController extends Controller
 
         // Pre-fetch all referenced campaigns in one query (was per-recipient).
         // Sites stay inline — getSiteById() is an in-memory hit against Craft's cache.
-        $campaignIds = [];
-        foreach ($recipients as $recipient) {
-            if ($recipient->campaignId) {
-                $campaignIds[(int)$recipient->campaignId] = true;
-            }
-        }
-
-        $campaignMap = [];
-        if ($campaignIds !== []) {
-            $campaigns = \lindemannrock\campaignmanager\elements\Campaign::find()
-                ->id(array_keys($campaignIds))
-                ->status(null)
-                ->all();
-            foreach ($campaigns as $campaignElement) {
-                $campaignMap[$campaignElement->id] = $campaignElement;
-            }
-        }
+        $campaignIds = array_map('intval', array_column($recipients, 'campaignId'));
+        $siteIds = array_map('intval', array_column($recipients, 'siteId'));
+        $campaignMap = $this->loadCampaignVariants($campaignIds, $siteIds);
 
         // Build export rows
         $rows = [];
         foreach ($recipients as $recipient) {
-            $campaign = $campaignMap[$recipient->campaignId] ?? null;
+            $campaign = $campaignMap[$recipient->campaignId][$recipient->siteId] ?? null;
             $site = Craft::$app->getSites()->getSiteById($recipient->siteId);
 
             // Determine status
@@ -401,7 +379,7 @@ class RecipientsController extends Controller
         $filenameParts = ['recipients'];
 
         if ($campaignFilter !== 'all') {
-            $campaign = CampaignManager::$plugin->campaigns->getCampaignById((int)$campaignFilter);
+            $campaign = $this->findCampaignForFilter((int)$campaignFilter, $siteFilter === 'all' ? $editableSiteIds : [(int)$siteFilter]);
             if ($campaign) {
                 $filenameParts[] = $campaign->title ?? 'campaign';
             }
@@ -505,11 +483,8 @@ class RecipientsController extends Controller
             return $this->redirect(Craft::$app->getRequest()->getReferrer());
         }
 
-        // Get the campaign and form (use primary site to get the form)
-        $campaign = \lindemannrock\campaignmanager\elements\Campaign::find()
-            ->id($campaignId)
-            ->status(null)
-            ->one();
+        // The form is shared; the filename uses the selected site's title.
+        $campaign = $this->findCampaignForFilter($campaignId, $filterSiteId === null ? $editableSiteIds : [$filterSiteId]);
 
         if (!$campaign) {
             throw new BadRequestHttpException('Campaign not found.');
@@ -1048,6 +1023,7 @@ class RecipientsController extends Controller
         try {
             $campaign = \lindemannrock\campaignmanager\elements\Campaign::find()
                 ->id($recipient->campaignId)
+                ->siteId($recipient->siteId)
                 ->status(null)
                 ->one();
             CampaignManager::$plugin->activityLogs->log('recipient_deleted', [
@@ -1123,14 +1099,15 @@ class RecipientsController extends Controller
 
         if ($count > 0) {
             $campaignIds = array_values(array_unique(array_column($deleted, 'campaignId')));
+            $campaignMap = $this->loadCampaignVariants($campaignIds, array_column($deleted, 'siteId'));
+            // Preserve the ID-keyed summary contract; individual recipients keep
+            // their own localized title even when a campaign spans sites.
             $campaignNames = [];
-            if (!empty($campaignIds)) {
-                $campaigns = \lindemannrock\campaignmanager\elements\Campaign::find()
-                    ->id($campaignIds)
-                    ->status(null)
-                    ->all();
-                foreach ($campaigns as $campaign) {
-                    $campaignNames[$campaign->id] = $campaign->title;
+            foreach ($this->campaignSitePreference(array_column($deleted, 'siteId')) as $siteId) {
+                foreach ($campaignMap as $campaignId => $variants) {
+                    if (isset($variants[$siteId]) && !isset($campaignNames[$campaignId])) {
+                        $campaignNames[$campaignId] = $variants[$siteId]->title;
+                    }
                 }
             }
 
@@ -1148,7 +1125,7 @@ class RecipientsController extends Controller
                         'siteId' => $row['siteId'],
                         'siteName' => $row['siteName'] ?? null,
                         'campaignId' => $row['campaignId'],
-                        'campaignName' => $campaignNames[$row['campaignId']] ?? null,
+                        'campaignName' => $campaignMap[$row['campaignId']][$row['siteId']]->title ?? null,
                     ], $deleted), 0, 10),
                     'campaignIds' => $campaignIds,
                     'campaignNames' => $campaignNames,
@@ -2094,6 +2071,62 @@ class RecipientsController extends Controller
         }
 
         return $this->redirectToPostedUrl($returnUrlObject, Craft::$app->getRequest()->getReferrer());
+    }
+
+    /**
+     * Load localized campaign variants in one batch, never outside editable sites.
+     *
+     * @param int[] $campaignIds
+     * @param int[] $siteIds
+     * @return array<int, array<int, Campaign>>
+     */
+    private function loadCampaignVariants(array $campaignIds, array $siteIds): array
+    {
+        $siteIds = array_values(array_intersect($siteIds, SiteAccessHelper::editableSiteIds()));
+        if ($campaignIds === [] || $siteIds === []) {
+            return [];
+        }
+
+        $map = [];
+        foreach (Campaign::find()->id(array_values(array_unique($campaignIds)))
+            ->siteId(array_values(array_unique($siteIds)))->status(null)->all() as $campaign) {
+            $map[$campaign->id][$campaign->siteId] = $campaign;
+        }
+
+        return $map;
+    }
+
+    /**
+     * Prefer the current site when allowed, then the supplied sites in order.
+     *
+     * @param int[] $siteIds
+     * @return int[]
+     */
+    private function campaignSitePreference(array $siteIds): array
+    {
+        $siteIds = array_values(array_unique(array_map('intval', $siteIds)));
+        $currentId = (int)Craft::$app->getSites()->getCurrentSite()->id;
+        if (in_array($currentId, $siteIds, true)) {
+            $siteIds = array_values(array_unique(array_merge([$currentId], $siteIds)));
+        }
+
+        return $siteIds;
+    }
+
+    /**
+     * Resolve one title for a filtered export, including the All Sites case.
+     *
+     * @param int[] $siteIds
+     */
+    private function findCampaignForFilter(int $campaignId, array $siteIds): ?Campaign
+    {
+        $siteIds = array_values(array_intersect($siteIds, SiteAccessHelper::editableSiteIds()));
+        if ($siteIds === []) {
+            return null;
+        }
+
+        return Campaign::find()->id($campaignId)->siteId($siteIds)->status(null)
+            ->preferSites($this->campaignSitePreference($siteIds))->unique()->one();
     }
 
     /**
