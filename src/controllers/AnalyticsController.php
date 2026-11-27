@@ -14,6 +14,7 @@ use lindemannrock\base\helpers\DateRangeHelper;
 use lindemannrock\base\helpers\ExportHelper;
 use lindemannrock\base\helpers\PluginHelper;
 use lindemannrock\campaignmanager\CampaignManager;
+use lindemannrock\campaignmanager\helpers\CampaignExportHelper;
 use lindemannrock\logginglibrary\traits\LoggingTrait;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
@@ -290,10 +291,7 @@ class AnalyticsController extends Controller
         $filenameParts = ['analytics'];
 
         if (is_int($campaignId)) {
-            $campaign = CampaignManager::$plugin->campaigns->getCampaignById($campaignId);
-            if ($campaign) {
-                $filenameParts[] = $campaign->title ?? 'campaign';
-            }
+            $filenameParts[] = CampaignExportHelper::campaignSegment($campaignId);
         }
 
         if (is_int($effectiveSiteId)) {
@@ -385,10 +383,7 @@ class AnalyticsController extends Controller
         $filenameParts = ['ratings'];
 
         if (is_int($campaignId)) {
-            $campaign = CampaignManager::$plugin->campaigns->getCampaignById($campaignId);
-            if ($campaign) {
-                $filenameParts[] = $campaign->title ?? 'campaign';
-            }
+            $filenameParts[] = CampaignExportHelper::campaignSegment($campaignId);
         }
 
         if (is_int($effectiveSiteId)) {

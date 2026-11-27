@@ -19,6 +19,7 @@ use lindemannrock\base\helpers\GeoHelper;
 use lindemannrock\campaignmanager\CampaignManager;
 use lindemannrock\campaignmanager\elements\Campaign;
 use lindemannrock\campaignmanager\exceptions\InvalidInvitationDelayException;
+use lindemannrock\campaignmanager\helpers\CampaignExportHelper;
 use lindemannrock\campaignmanager\helpers\InvitationScheduleHelper;
 use lindemannrock\campaignmanager\helpers\PhoneHelper;
 use lindemannrock\campaignmanager\helpers\SiteAccessHelper;
@@ -379,10 +380,7 @@ class RecipientsController extends Controller
         $filenameParts = ['recipients'];
 
         if ($campaignFilter !== 'all') {
-            $campaign = $this->findCampaignForFilter((int)$campaignFilter, $siteFilter === 'all' ? $editableSiteIds : [(int)$siteFilter]);
-            if ($campaign) {
-                $filenameParts[] = $campaign->title ?? 'campaign';
-            }
+            $filenameParts[] = CampaignExportHelper::campaignSegment((int)$campaignFilter);
         }
 
         if ($siteFilter !== 'all') {
@@ -483,7 +481,7 @@ class RecipientsController extends Controller
             return $this->redirect(Craft::$app->getRequest()->getReferrer());
         }
 
-        // The form is shared; the filename uses the selected site's title.
+        // Resolve the shared form from a campaign variant within the export scope.
         $campaign = $this->findCampaignForFilter($campaignId, $filterSiteId === null ? $editableSiteIds : [$filterSiteId]);
 
         if (!$campaign) {
@@ -563,7 +561,7 @@ class RecipientsController extends Controller
         $settings = CampaignManager::$plugin->getSettings();
         $extension = ExportHelper::extensionForFormat($format);
         $dateRangeLabel = $dateRange === 'all' ? 'alltime' : $dateRange;
-        $filenameParts = ['responses', $campaign->title ?? 'campaign'];
+        $filenameParts = ['responses', CampaignExportHelper::campaignSegment($campaignId)];
 
         if ($siteFilter !== 'all') {
             $site = null;
@@ -1955,7 +1953,7 @@ class RecipientsController extends Controller
         $settings = CampaignManager::$plugin->getSettings();
         $dateRangeLabel = $dateRange === 'all' ? 'alltime' : $dateRange;
         $extension = ExportHelper::extensionForFormat($format);
-        $filename = ExportHelper::filename($settings, ['recipients', 'campaign-' . $campaignId, $dateRangeLabel], $extension);
+        $filename = ExportHelper::filename($settings, ['recipients', CampaignExportHelper::campaignSegment($campaignId), $site->handle, $dateRangeLabel], $extension);
 
         $dateColumns = ['emailSendDate', 'smsSendDate', 'emailOpenDate', 'smsOpenDate', 'dateCreated'];
 
@@ -2114,7 +2112,7 @@ class RecipientsController extends Controller
     }
 
     /**
-     * Resolve one title for a filtered export, including the All Sites case.
+     * Resolve the campaign form within the response export scope.
      *
      * @param int[] $siteIds
      */

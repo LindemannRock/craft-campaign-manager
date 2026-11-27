@@ -112,7 +112,7 @@ final class RecipientCampaignLocalizationTest extends SiteRestrictedUserTestCase
         self::assertSame($counts[0], $counts[1]);
     }
 
-    public function testGlobalExportsUseEachRecipientTitleAndSelectedSiteFilename(): void
+    public function testGlobalExportsUseEachRecipientTitleAndEnglishFilename(): void
     {
         [$campaign, $englishSite, $arabicSite] = $this->localizedCampaign();
         $english = $this->seedOwnedRecipient($campaign, $englishSite);
@@ -158,7 +158,7 @@ final class RecipientCampaignLocalizationTest extends SiteRestrictedUserTestCase
         $this->assertDenied(fn() => $this->recipientsController()->actionExport());
     }
 
-    public function testResponseExportFilenameUsesTheSelectedSite(): void
+    public function testResponseExportFilenameUsesTheEnglishTitle(): void
     {
         [$campaign, $englishSite, $arabicSite] = $this->localizedCampaign();
         $recipient = $this->seedOwnedRecipient($campaign, $englishSite);

@@ -334,6 +334,22 @@ For headless or custom front ends, keep the `code` query parameter on the reques
 3. Choose format (CSV, JSON, or Excel)
 4. Download includes all recipient data and status
 
+### Export Filenames
+
+Campaign-specific exports use the English campaign title as a lowercase,
+filename-safe segment, followed by the selected site's handle. For example:
+`campaign-manager-recipients-customer-feedback-ar-alltime-{timestamp}.csv`.
+The campaign segment stays English even when the exported rows use Arabic titles.
+
+The English title comes from an English-language site you may edit, preferring
+the primary site when it is English, then the remaining English sites in Craft's
+site order. If no accessible English variant exists or the chosen title cannot form a filename
+segment, the fallback is `campaign-{id}`. Campaign titles and stored slugs are not changed.
+
+**All Sites** omits the site segment; **All Campaigns** omits the campaign segment.
+Other selected filters, the date range, and a timestamp complete the filename.
+This convention applies to recipient, response, analytics, and ratings exports.
+
 ## Template Variables
 
 ### campaignManager.campaigns
