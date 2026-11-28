@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.16.2](https://github.com/LindemannRock/craft-campaign-manager/compare/v5.16.1...v5.16.2) - 2026-11-28
+
+
+### Fixed
+
+* **deps:** align Craft and shared package requirements ([6712c14](https://github.com/LindemannRock/craft-campaign-manager/commit/6712c144c8f7313e0cd93a252339da168736060a))
+* **import-export:** standardize campaign export filenames ([62403d2](https://github.com/LindemannRock/craft-campaign-manager/commit/62403d2c690900fde7bd86feec8d525b7f9afe59))
+* **recipients:** resolve campaign titles by recipient site ([1da6280](https://github.com/LindemannRock/craft-campaign-manager/commit/1da6280570edcd4ae5c0c523542ca59fc22cfda6))
+
 ## [5.16.1](https://github.com/LindemannRock/craft-campaign-manager/compare/v5.16.0...v5.16.1) - 2026-10-18
 
 
