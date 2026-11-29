@@ -23,10 +23,14 @@ use lindemannrock\campaignmanager\tests\Stubs\InvitationRequest;
 use RuntimeException;
 use verbb\formie\elements\Form;
 use verbb\formie\elements\Submission;
+use verbb\formie\enums\NavigationIntent;
+use verbb\formie\enums\SubmissionAuthorityType;
+use verbb\formie\enums\SubmissionOperation;
 use verbb\formie\fields\SingleLineText;
 use verbb\formie\Formie;
 use verbb\formie\models\FieldLayout;
-use verbb\formie\services\Fields as FormieFields;
+use verbb\formie\models\SubmissionAuthority;
+use verbb\formie\models\SubmissionCommand;
 
 /**
  * Base test case for campaign-manager integration tests.
@@ -213,25 +217,22 @@ abstract class TestCase extends IntegrationTestCase
     }
 
     /**
-     * Save a Formie submission the way Formie's submit request does, then hand
-     * it to Formie's after-submission lifecycle with the invitation code in
-     * the request query string.
+     * Run Formie's visitor workflow with invitation parameters in the request.
      *
+     * @param string|list<string>|null $invitationCode
      * @param array<string, mixed> $fieldValues
      */
     protected function submitForm(
         Form $form,
-        ?string $invitationCode,
+        string|array|null $invitationCode,
         ?int $siteId = null,
         array $fieldValues = [],
-        bool $success = true,
         bool $isIncomplete = false,
         bool $isSpam = false,
     ): Submission {
         $submission = new Submission();
         $submission->setForm($form);
         $submission->siteId = $siteId ?? (int)Craft::$app->getSites()->getPrimarySite()->id;
-        $submission->isNewSubmission = true;
         $submission->isIncomplete = $isIncomplete;
         $submission->isSpam = $isSpam;
         $submission->title = $this->nextTestMarker('Campaign Manager test ', 'submission');
@@ -240,12 +241,32 @@ abstract class TestCase extends IntegrationTestCase
             $submission->setFieldValue($handle, $value);
         }
 
-        $this->saveTestElement($submission, false, false, false);
-
         $this->installInvitationRequest($invitationCode === null ? [] : ['code' => $invitationCode]);
-        Formie::$plugin->getSubmissions()->onAfterSubmission($success, $submission);
+        try {
+            $this->processInvitationSubmission($submission, $isIncomplete);
+        } finally {
+            if ($submission->id) {
+                $this->trackSubmission($submission);
+            }
+        }
 
         return $submission;
+    }
+
+    protected function processInvitationSubmission(Submission $submission, bool $draft = false): void
+    {
+        $form = $submission->getForm();
+        $authority = new SubmissionAuthority(SubmissionAuthorityType::VISITOR, (int)$form->id, $submission->id, 'test');
+        $command = new SubmissionCommand(
+            $draft ? SubmissionOperation::SAVE_DRAFT : SubmissionOperation::SUBMIT,
+            NavigationIntent::ADVANCE,
+            $authority,
+            $form,
+            $submission,
+            operationId: bin2hex(random_bytes(16)),
+            payloadFingerprint: Formie::$plugin->getSubmissionOperations()->fingerprint($submission->serializeFieldValues()),
+        );
+        Formie::$plugin->getSubmissionWorkflow()->process($command);
     }
 
     /**
@@ -394,7 +415,7 @@ abstract class TestCase extends IntegrationTestCase
             'layoutIds' => [$layoutId],
             'pageIds' => $this->ids('{{%formie_fieldlayout_pages}}', ['layoutId' => $layoutId]),
             'rowIds' => $this->ids('{{%formie_fieldlayout_rows}}', ['layoutId' => $layoutId]),
-            'fieldIds' => $this->ids('{{%formie_fields}}', ['layoutId' => $layoutId]),
+            'fieldIds' => $this->ids('{{%formie_form_fields}}', ['layoutId' => $layoutId]),
         ];
     }
 
@@ -475,7 +496,7 @@ abstract class TestCase extends IntegrationTestCase
                 || $this->countIds('{{%formie_fieldlayouts}}', $fixture['layoutIds']) !== 0
                 || $this->countIds('{{%formie_fieldlayout_pages}}', $fixture['pageIds']) !== 0
                 || $this->countIds('{{%formie_fieldlayout_rows}}', $fixture['rowIds']) !== 0
-                || $this->countIds('{{%formie_fields}}', $fixture['fieldIds']) !== 0
+                || $this->countIds('{{%formie_form_fields}}', $fixture['fieldIds']) !== 0
                 || $this->countRows('{{%searchindex}}', ['elementId' => $fixture['elementIds']]) !== 0
             ) {
                 $residue[] = $formId;
@@ -486,7 +507,7 @@ abstract class TestCase extends IntegrationTestCase
 
         // Formie caches every known field handle. Dropping the cache makes it
         // rebuild from the database, without the deleted fixture fields.
-        FormieFields::resetFieldHandles();
+        Formie::$plugin->getFields()->resetFieldRegistryCache();
 
         if ($residue !== []) {
             throw new RuntimeException('Tracked Formie forms still have residue: ' . implode(', ', $residue));

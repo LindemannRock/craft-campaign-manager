@@ -414,16 +414,20 @@ class RecipientsService extends Component
             return;
         }
 
-        $submission->setFieldValue('recipientName', $recipient->name);
-        $submission->setFieldValue('recipientMobile', $recipient->sms);
-        $submission->setFieldValue('recipientEmail', $recipient->email);
-
-        $campaign = $recipient->getCampaign();
-        if ($campaign) {
-            $submission->setFieldValue('campaignName', $campaign->title);
+        $form = $submission->getForm();
+        $values = [
+            'recipientName' => $recipient->name,
+            'recipientMobile' => $recipient->sms,
+            'recipientEmail' => $recipient->email,
+            'campaignName' => $recipient->getCampaign()?->title,
+        ];
+        foreach ($values as $handle => $value) {
+            if ($form->getFieldByHandle($handle)) {
+                $submission->setFieldValue($handle, $value);
+            }
         }
 
-        $submission->updateTitle($submission->getForm());
+        $submission->updateTitle($form);
         Craft::$app->getElements()->saveElement($submission, false);
     }
 

@@ -3,7 +3,7 @@
 [![Latest Version](https://img.shields.io/packagist/v/lindemannrock/craft-campaign-manager.svg)](https://packagist.org/packages/lindemannrock/craft-campaign-manager)
 [![Craft CMS](https://img.shields.io/badge/Craft%20CMS-5.12.3%2B-orange.svg)](https://craftcms.com/)
 [![PHP](https://img.shields.io/badge/PHP-8.2%2B-blue.svg)](https://php.net/)
-[![Formie](https://img.shields.io/badge/Formie-3.0%2B-purple.svg)](https://verbb.io/craft-plugins/formie)
+[![Formie](https://img.shields.io/badge/Formie-4.1%2B-purple.svg)](https://verbb.io/craft-plugins/formie)
 [![License](https://img.shields.io/packagist/l/lindemannrock/craft-campaign-manager.svg)](LICENSE.md)
 
 Campaign management for surveys with SMS and email invitations for Craft CMS 5.x.
@@ -60,7 +60,7 @@ This plugin is in active development and not yet available on the Craft Plugin S
 
 - Craft CMS 5.12.3 or greater
 - PHP 8.2 or greater
-- [Formie](https://verbb.io/craft-plugins/formie) 3.0 or greater
+- [Formie](https://verbb.io/craft-plugins/formie) 4.1 or later in the 4.x series
 - [SMS Manager](https://github.com/LindemannRock/craft-sms-manager) 5.18.1 or greater (required by Composer; install and enable in Craft for SMS delivery and shared provider transport protection)
 - [Logging Library](https://github.com/LindemannRock/craft-logging-library) 5.21.0 or greater (required by Composer; install in Craft for log viewing)
 - [Plugin Base](https://github.com/LindemannRock/craft-plugin-base) 5.40.0 or greater (required by Composer)

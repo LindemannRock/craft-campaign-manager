@@ -22,7 +22,7 @@ use verbb\formie\events\SendNotificationEvent;
 use verbb\formie\Formie;
 use verbb\formie\models\Notification;
 use verbb\formie\models\Settings as FormieSettings;
-use verbb\formie\services\Submissions;
+use verbb\formie\services\Notifications;
 use yii\base\Event;
 
 /**
@@ -50,7 +50,7 @@ final class InvitationSubmissionAssociationTest extends TestCase
     protected function cleanupExternalState(): void
     {
         if ($this->notificationListener !== null) {
-            Event::off(Submissions::class, Submissions::EVENT_BEFORE_SEND_NOTIFICATION, $this->notificationListener);
+            Event::off(Notifications::class, Notifications::EVENT_BEFORE_SEND_NOTIFICATION, $this->notificationListener);
             $this->notificationListener = null;
         }
 
@@ -91,6 +91,21 @@ final class InvitationSubmissionAssociationTest extends TestCase
         self::assertSame((int)$submission->id, (int)$this->reloadRecipient($recipient)->submissionId);
     }
 
+    public function testEditingACompletedSubmissionDoesNotClaimAnotherInvitation(): void
+    {
+        $form = $this->seedForm(['feedback']);
+        $campaign = $this->seedCampaign($form);
+        $recipient = $this->seedRecipient($campaign);
+        $other = $this->seedRecipient($campaign);
+        $submission = $this->submitForm($form, $recipient->emailInvitationCode);
+
+        $this->installInvitationRequest(['code' => $other->emailInvitationCode]);
+        $submission->setFieldValue('feedback', 'Edited');
+        self::assertTrue(Craft::$app->getElements()->saveElement($submission, false));
+        self::assertNull($this->reloadRecipient($other)->submissionId);
+        self::assertSame((int)$submission->id, (int)$this->reloadRecipient($recipient)->submissionId);
+    }
+
     public function testSmsInvitationCodeLinksTheSubmission(): void
     {
         [$form, $recipient] = $this->seedInvitation(['smsInvitationCode' => 'smsCode' . bin2hex(random_bytes(4))]);
@@ -122,9 +137,7 @@ final class InvitationSubmissionAssociationTest extends TestCase
     {
         [$form, $recipient] = $this->seedInvitation();
 
-        $submission = $this->submitForm($form, null);
-        $this->installInvitationRequest(['code' => [$recipient->emailInvitationCode]]);
-        Formie::$plugin->getSubmissions()->onAfterSubmission(true, $submission);
+        $this->submitForm($form, [$recipient->emailInvitationCode]);
 
         self::assertNull($this->reloadRecipient($recipient)->submissionId);
     }
@@ -207,23 +220,23 @@ final class InvitationSubmissionAssociationTest extends TestCase
         self::assertSame((int)$first->id, (int)$this->reloadRecipient($recipient)->submissionId);
     }
 
-    public function testIncompleteSubmissionIsNotLinked(): void
+    public function testSavingADraftDoesNotClaimAnInvitation(): void
     {
         [$form, $recipient] = $this->seedInvitation();
 
-        $this->submitForm($form, $recipient->emailInvitationCode, isIncomplete: true);
+        $draft = $this->submitForm($form, $recipient->emailInvitationCode, isIncomplete: true);
 
+        self::assertNotNull($draft->id);
+        self::assertTrue($draft->isIncomplete);
         self::assertNull($this->reloadRecipient($recipient)->submissionId);
     }
 
-    public function testCompletingAMultiPageSubmissionLinksIt(): void
+    public function testCompletingASavedDraftLinksIt(): void
     {
         [$form, $recipient] = $this->seedInvitation();
 
         $submission = $this->submitForm($form, $recipient->emailInvitationCode, isIncomplete: true);
-        $submission->isIncomplete = false;
-        $this->saveTestElement($submission, false, false, false);
-        Formie::$plugin->getSubmissions()->onAfterSubmission(true, $submission);
+        $this->processInvitationSubmission($submission);
 
         self::assertSame((int)$submission->id, (int)$this->reloadRecipient($recipient)->submissionId);
     }
@@ -239,9 +252,18 @@ final class InvitationSubmissionAssociationTest extends TestCase
 
     public function testFailedSubmissionIsNotLinked(): void
     {
-        [$form, $recipient] = $this->seedInvitation();
+        $form = $this->seedForm([[
+            'type' => \verbb\formie\fields\SingleLineText::class,
+            'handle' => 'feedback',
+            'label' => 'Feedback',
+            'required' => true,
+        ]]);
+        $recipient = $this->seedRecipient($this->seedCampaign($form));
 
-        $this->submitForm($form, $recipient->emailInvitationCode, success: false);
+        $submission = $this->submitForm($form, $recipient->emailInvitationCode);
+
+        self::assertTrue($submission->hasErrors());
+        self::assertNull($submission->id);
 
         self::assertNull($this->reloadRecipient($recipient)->submissionId);
     }
@@ -378,6 +400,6 @@ final class InvitationSubmissionAssociationTest extends TestCase
             $this->notifiedSubmissionIds[] = (int)$event->submission->id;
             $event->isValid = false;
         };
-        Event::on(Submissions::class, Submissions::EVENT_BEFORE_SEND_NOTIFICATION, $this->notificationListener);
+        Event::on(Notifications::class, Notifications::EVENT_BEFORE_SEND_NOTIFICATION, $this->notificationListener);
     }
 }

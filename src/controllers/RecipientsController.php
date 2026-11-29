@@ -490,15 +490,15 @@ class RecipientsController extends Controller
 
         // Get the Formie form and its fields
         $form = Formie::$plugin->getForms()->getFormById($campaign->formId);
-        $formFields = $form ? $form->getCustomFields() : [];
+        $formFields = $form ? $form->getFields() : [];
 
         // Filter to only include displayable field types
         $displayableFields = [];
         $excludedTypes = [
-            'verbb\\formie\\fields\\formfields\\Section',
-            'verbb\\formie\\fields\\formfields\\Html',
-            'verbb\\formie\\fields\\formfields\\Hidden',
-            'verbb\\formie\\fields\\formfields\\Heading',
+            'verbb\\formie\\fields\\Section',
+            'verbb\\formie\\fields\\Html',
+            'verbb\\formie\\fields\\Hidden',
+            'verbb\\formie\\fields\\Heading',
             'verbb\\formie\\fields\\Group',
             'verbb\\formie\\fields\\Repeater',
         ];
@@ -534,16 +534,11 @@ class RecipientsController extends Controller
             foreach ($displayableFields as $field) {
                 if ($submission) {
                     $fieldValue = $submission->getFieldValue($field->handle);
-                    if ($fieldValue instanceof \verbb\formie\fields\data\MultiOptionsFieldData) {
-                        $selected = [];
-                        foreach ($fieldValue as $option) {
-                            if ($option->selected) {
-                                $selected[] = $option->label;
-                            }
-                        }
-                        $row[$field->handle] = implode(', ', $selected) ?: '-';
-                    } elseif ($fieldValue instanceof \verbb\formie\fields\data\SingleOptionFieldData) {
-                        $row[$field->handle] = $fieldValue->label ?? (string)$fieldValue ?: '-';
+                    if ($fieldValue instanceof \verbb\formie\fields\values\MultiOptionFieldValue) {
+                        $labels = $fieldValue->labels();
+                        $row[$field->handle] = $labels ? implode(', ', $labels) : '-';
+                    } elseif ($fieldValue instanceof \verbb\formie\fields\values\SingleOptionFieldValue) {
+                        $row[$field->handle] = $fieldValue->isEmpty() ? '-' : $fieldValue->getDisplayLabel();
                     } elseif (is_array($fieldValue)) {
                         $row[$field->handle] = implode(', ', $fieldValue);
                     } else {

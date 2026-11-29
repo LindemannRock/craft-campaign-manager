@@ -46,7 +46,7 @@
 
 {# Get the Formie form and its fields #}
 {% set form = craft.formie.forms.id(campaign.formId).one() %}
-{% set formFields = form ? form.getCustomFields() : [] %}
+{% set formFields = form ? form.getFields() : [] %}
 
 {# Filter to only include relevant field types for display #}
 {% set displayableFields = [] %}
@@ -54,10 +54,10 @@
     {% set fieldClass = className(field) %}
     {# Skip complex field types that don't render well #}
     {% if fieldClass not in [
-        'verbb\\formie\\fields\\formfields\\Section',
-        'verbb\\formie\\fields\\formfields\\Html',
-        'verbb\\formie\\fields\\formfields\\Hidden',
-        'verbb\\formie\\fields\\formfields\\Heading',
+        'verbb\\formie\\fields\\Section',
+        'verbb\\formie\\fields\\Html',
+        'verbb\\formie\\fields\\Hidden',
+        'verbb\\formie\\fields\\Heading',
         'verbb\\formie\\fields\\Group',
         'verbb\\formie\\fields\\Repeater',
     ] %}

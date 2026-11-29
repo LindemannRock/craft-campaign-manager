@@ -54,8 +54,8 @@ use lindemannrock\logginglibrary\traits\LoggingTrait;
 use lindemannrock\smsmanager\events\RegisterIntegrationsEvent as SmsManagerRegisterIntegrationsEvent;
 use lindemannrock\smsmanager\services\IntegrationsService as SmsManagerIntegrationsService;
 use verbb\formie\elements\Form;
-use verbb\formie\events\SubmissionEvent;
-use verbb\formie\services\Submissions;
+use verbb\formie\elements\Submission;
+use verbb\formie\events\SubmissionCompleteEvent;
 use yii\base\Event;
 
 /**
@@ -438,10 +438,10 @@ class CampaignManager extends Plugin
 
         // Handle form submissions for surveys
         Event::on(
-            Submissions::class,
-            Submissions::EVENT_AFTER_SUBMISSION,
-            function(SubmissionEvent $event) {
-                if (!$event->success) {
+            Submission::class,
+            Submission::EVENT_AFTER_COMPLETE,
+            function(SubmissionCompleteEvent $event) {
+                if (!$event->command?->isInteractive() || !$event->submission || $event->submission->isSpam) {
                     return;
                 }
                 $submission = $event->submission;

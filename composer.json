@@ -36,7 +36,7 @@
         "lindemannrock/craft-plugin-base": "^5.40.0",
         "lindemannrock/craft-logging-library": "^5.21.0",
         "lindemannrock/craft-sms-manager": "^5.18.1",
-        "verbb/formie": "^3.0",
+        "verbb/formie": "^4.1.0",
         "giggsey/libphonenumber-for-php": "^8.13"
     },
     "require-dev": {
@@ -44,7 +44,7 @@
         "craftcms/phpstan": "dev-main",
         "phpstan/phpstan": "^1.12.33",
         "phpunit/phpunit": "^11.0",
-        "lindemannrock/craft-formie-rating-field": "^3.0"
+        "lindemannrock/craft-formie-rating-field": "^4.0"
     },
     "autoload": {
         "psr-4": {
