@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.17.0](https://github.com/LindemannRock/craft-campaign-manager/compare/v5.16.2...v5.17.0) (2026-12-09)
+
+
+### Added
+
+* **integrations:** link campaign invitations on Formie 4 completion ([4c53fd2](https://github.com/LindemannRock/craft-campaign-manager/commit/4c53fd2d8a0684688fdd4f9da48bad0b2c8a42be))
+
+
+### Fixed
+
+* **campaigns:** mask passwords in campaign responses ([a941f90](https://github.com/LindemannRock/craft-campaign-manager/commit/a941f9073ff0b8858dfbd58b7579dde5756a5056))
+
 ## [5.16.2](https://github.com/LindemannRock/craft-campaign-manager/compare/v5.16.1...v5.16.2) - 2026-11-28
 
 
