@@ -28,6 +28,7 @@ use lindemannrock\campaignmanager\jobs\SendBatchJob;
 use lindemannrock\campaignmanager\records\ActivityLogRecord;
 use lindemannrock\campaignmanager\records\CampaignRecord;
 use lindemannrock\campaignmanager\records\RecipientRecord;
+use verbb\formie\fields\Password;
 use verbb\formie\Formie;
 use yii\web\BadRequestHttpException;
 use yii\web\Response;
@@ -534,6 +535,10 @@ class RecipientsController extends Controller
             foreach ($displayableFields as $field) {
                 if ($submission) {
                     $fieldValue = $submission->getFieldValue($field->handle);
+                    if ($field instanceof Password && $fieldValue !== null) {
+                        $fieldValue = $field->getValueForExport($fieldValue, $submission);
+                    }
+
                     if ($fieldValue instanceof \verbb\formie\fields\values\MultiOptionFieldValue) {
                         $labels = $fieldValue->labels();
                         $row[$field->handle] = $labels ? implode(', ', $labels) : '-';

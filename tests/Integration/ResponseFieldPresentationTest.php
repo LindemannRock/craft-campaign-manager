@@ -14,9 +14,11 @@ use Craft;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
+use lindemannrock\base\helpers\ExportHelper;
 use lindemannrock\campaignmanager\controllers\CampaignsController;
 use lindemannrock\campaignmanager\controllers\RecipientsController;
 use lindemannrock\campaignmanager\elements\Campaign;
+use lindemannrock\campaignmanager\tests\Stubs\PluginConfigOverridingConfig;
 use lindemannrock\campaignmanager\tests\Support\SiteRestrictedUserTestCase;
 use lindemannrock\formieratingfield\fields\Rating;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -25,17 +27,19 @@ use RuntimeException;
 use verbb\formie\base\Field;
 use verbb\formie\elements\Form;
 use verbb\formie\elements\Submission;
+use verbb\formie\fields\Password;
 
 /**
- * Campaign response details and exports distinguish an unanswered rating from
- * a valid zero, positive or half-step answer.
+ * Campaign response details and exports present protected, numeric and blank answers.
  *
  * @since 5.16.0
  */
 #[CoversClass(CampaignsController::class)]
 #[CoversClass(RecipientsController::class)]
-final class ResponseRatingValueDisplayTest extends SiteRestrictedUserTestCase
+final class ResponseFieldPresentationTest extends SiteRestrictedUserTestCase
 {
+    private const PASSWORD = 'Synthetic-password-for-response-test';
+
     private const PERMISSIONS = [
         'campaignManager:manageCampaigns',
         'campaignManager:manageRecipients',
@@ -90,6 +94,59 @@ final class ResponseRatingValueDisplayTest extends SiteRestrictedUserTestCase
         $this->assertExportedValues($headers, $row, '-');
     }
 
+    public function testPasswordIsMaskedInResponseDetailsAndEveryDownload(): void
+    {
+        [$form, $campaign, $submission, $siteId] = $this->responseFixture();
+        $this->actAsUserRestrictedTo([$siteId], self::PERMISSIONS);
+
+        $stored = $this->persistedSubmissionContent($submission)['answeredPassword'];
+        self::assertIsString($stored);
+        self::assertTrue(password_verify(self::PASSWORD, $stored));
+        $password = $this->fieldsByHandle($form)['answeredPassword'];
+        $mask = $password->getValueForReport($stored, $submission);
+        self::assertMatchesRegularExpression('/^•+$/u', $mask);
+
+        $html = $this->renderResponsesTab($campaign, $siteId);
+        $this->assertRenderedValue($html, 'Answered password', $mask, false);
+        $this->assertRenderedValue($html, 'Blank password', 'Not answered', true);
+        $this->assertRenderedValue($html, 'Feedback', 'Readable answer', false);
+
+        $csv = $this->csvRows($this->exportResponses($campaign, $siteId, 'csv'));
+        self::assertCount(2, $csv);
+        $excel = $this->spreadsheetRows($this->exportResponses($campaign, $siteId, 'excel'));
+        foreach ([$csv, $excel] as [$headers, $row]) {
+            $values = array_combine($headers, $row);
+            self::assertSame($mask, $values['Answered password']);
+            self::assertArrayHasKey('Blank password', $values);
+            self::assertSame('', (string)$values['Blank password']);
+            self::assertSame('Readable answer', $values['Feedback']);
+        }
+
+        $config = Craft::$app->getConfig();
+        Craft::$app->set('config', PluginConfigOverridingConfig::wrapping($config, [
+            'campaign-manager' => ['exports' => ['json' => true]],
+        ]));
+        ExportHelper::clearConfigCache();
+        try {
+            $json = json_decode($this->exportResponses($campaign, $siteId, 'json'), true, flags: JSON_THROW_ON_ERROR);
+        } finally {
+            Craft::$app->set('config', $config);
+            ExportHelper::clearConfigCache();
+        }
+        self::assertCount(1, $json);
+        self::assertSame($mask, $json[0]['answeredPassword']);
+        self::assertSame('', $json[0]['blankPassword']);
+        self::assertSame('Readable answer', $json[0]['feedback']);
+        self::assertSame('0', $json[0]['zeroRating']);
+        self::assertSame('3.5', $json[0]['halfRating']);
+
+        foreach ([$html, $csv, $excel, $json] as $output) {
+            $text = is_string($output) ? $output : json_encode($output, JSON_THROW_ON_ERROR);
+            self::assertStringNotContainsString(self::PASSWORD, $text);
+            self::assertStringNotContainsString($stored, $text);
+        }
+    }
+
     /** @return array{Form, Campaign, Submission, int} */
     private function responseFixture(): array
     {
@@ -99,6 +156,9 @@ final class ResponseRatingValueDisplayTest extends SiteRestrictedUserTestCase
 
         $siteId = (int)Craft::$app->getSites()->getPrimarySite()->id;
         $form = $this->seedForm([
+            ['type' => Password::class, 'handle' => 'answeredPassword', 'label' => 'Answered password'],
+            ['type' => Password::class, 'handle' => 'blankPassword', 'label' => 'Blank password'],
+            'feedback',
             $this->ratingField('unansweredRating', 'Unanswered rating'),
             $this->ratingField('zeroRating', 'Zero rating'),
             $this->ratingField('positiveRating', 'Positive rating'),
@@ -108,6 +168,8 @@ final class ResponseRatingValueDisplayTest extends SiteRestrictedUserTestCase
         $this->ownCampaign((int)$campaign->id);
         $recipient = $this->seedOwnedRecipient($campaign, $siteId);
         $submission = $this->submitForm($form, (string)$recipient->emailInvitationCode, $siteId, [
+            'answeredPassword' => self::PASSWORD,
+            'feedback' => 'Readable answer',
             'zeroRating' => 0,
             'positiveRating' => 4,
             'halfRating' => 3.5,
@@ -162,7 +224,7 @@ final class ResponseRatingValueDisplayTest extends SiteRestrictedUserTestCase
         $document = new DOMDocument();
         $previous = libxml_use_internal_errors(true);
         try {
-            self::assertTrue($document->loadHTML($html));
+            self::assertTrue($document->loadHTML('<meta charset="UTF-8">' . $html));
         } finally {
             libxml_clear_errors();
             libxml_use_internal_errors($previous);

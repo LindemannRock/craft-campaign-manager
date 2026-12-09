@@ -305,6 +305,8 @@
                                                     <div class="field-value{% if fieldValueIsEmpty %} empty{% endif %}">
                                                         {% if fieldValue is iterable %}
                                                             {{ fieldValue|join(', ') ?: '-' }}
+                                                        {% elseif field is instance of('verbb\\formie\\fields\\Password') and not fieldValueIsEmpty %}
+                                                            {{ field.getValueForReport(fieldValue, submission) }}
                                                         {% elseif not fieldValueIsEmpty %}
                                                             {{ fieldValue }}
                                                         {% else %}

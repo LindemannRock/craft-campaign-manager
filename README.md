@@ -327,6 +327,8 @@ For headless or custom front ends, keep the `code` query parameter on the reques
 3. View all recipients who submitted the form
 4. Click "View" to see full submission details in Formie
 
+Formie masks populated Password fields in the Responses tab and in CSV, Excel, and JSON response downloads. An empty Password field shows as **Not answered** in the tab.
+
 ### Exporting Recipients
 
 1. Navigate to the campaign's recipient list
