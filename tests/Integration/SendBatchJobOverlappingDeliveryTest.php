@@ -24,7 +24,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * right now, nor one that was sent after the batch loaded its recipients;
  * it leaves both alone without counting a send or an error. The two
  * channels of a recipient do not hold each other back, and a worker that
- * dies mid-send does not keep later batches from sending.
+ * loses its lock before claiming delivery leaves the invitation eligible.
  *
  * "Another worker" is either a second batch run while the first one's
  * message is on its way, or a lock held on a separate database connection,

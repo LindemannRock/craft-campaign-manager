@@ -27,8 +27,8 @@ use RuntimeException;
  * What a send batch records for each outcome of an invitation: sent, failed,
  * already sent, being sent by another worker, or recipient gone. Only a sent
  * invitation gets a send date and counts as sent; only a failure or a
- * missing recipient counts as an error. A failed or interrupted send leaves
- * the invitation free for a later batch, which sends it once. Progress and
+ * missing recipient counts as an error. An ordinary failed send leaves
+ * the invitation eligible for a later batch. Progress and
  * the batch's activity log cover every recipient whatever the outcome, and
  * a batch keeps the settings and stored format it always had.
  *

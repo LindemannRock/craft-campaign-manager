@@ -10,6 +10,7 @@ namespace lindemannrock\campaignmanager\helpers;
 
 use Craft;
 use craft\helpers\Db;
+use craft\helpers\StringHelper;
 use DateInterval;
 use lindemannrock\campaignmanager\elements\Campaign;
 use lindemannrock\campaignmanager\records\CampaignRecord;
@@ -49,6 +50,46 @@ class InvitationDeliveryHelper
     }
 
     /**
+     * Commit a channel claim before handing an invitation to its transport.
+     * A worker lost after this write leaves its attempt identifiable on replay.
+     *
+     * @since 5.18.0
+     */
+    public static function beginAttempt(RecipientRecord $recipient, string $channel): string
+    {
+        $db = Craft::$app->getDb();
+        if ($db->getTransaction()?->getIsActive()) {
+            throw new RuntimeException('Invitation dispatch requires a committed attempt.');
+        }
+        $uid = StringHelper::UUID();
+        $column = $channel . 'AttemptUid';
+        $written = $db->createCommand()->update(RecipientRecord::tableName(), [$column => $uid], [
+            'id' => $recipient->id,
+            $column => null,
+            $channel . 'SendDate' => null,
+        ])->execute();
+        if ($written !== 1) {
+            throw new RuntimeException('Invitation attempt could not be claimed.');
+        }
+        return $uid;
+    }
+
+    /**
+     * A returned failure releases only the claim belonging to this attempt.
+     *
+     * @since 5.18.0
+     */
+    public static function releaseAttempt(RecipientRecord $recipient, string $channel, string $uid): void
+    {
+        $column = $channel . 'AttemptUid';
+        Craft::$app->getDb()->createCommand()->update(RecipientRecord::tableName(), [$column => null], [
+            'id' => $recipient->id,
+            $column => $uid,
+            $channel . 'SendDate' => null,
+        ])->execute();
+    }
+
+    /**
      * Record accepted transport exactly once for this channel, establishing
      * expiry only if the database still has neither channel recorded.
      *
@@ -59,7 +100,7 @@ class InvitationDeliveryHelper
      * assignments from left to right; both expressions see the old dates.
      *
      * Provider acceptance followed by process death or a failed write remains
-     * an ambiguous outcome: a later attempt may deliver again. This method
+     * an ambiguous outcome with the pre-dispatch attempt UID intact. This method
      * never retries transport, and a write failure is not reported as success.
      */
     public static function recordSuccess(RecipientRecord $recipient, string $channel): void

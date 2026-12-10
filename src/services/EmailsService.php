@@ -48,10 +48,13 @@ class EmailsService extends Component
         try {
             InvitationDeliveryHelper::expiryInterval((int)$campaign->id);
             $message = $this->getMessage($recipient, $campaign);
+            $uid = InvitationDeliveryHelper::beginAttempt($recipient, 'email');
             $result = $this->sendEmail($message);
 
             if ($result) {
                 InvitationDeliveryHelper::recordSuccess($recipient, 'email');
+            } else {
+                InvitationDeliveryHelper::releaseAttempt($recipient, 'email', $uid);
             }
 
             return $result;

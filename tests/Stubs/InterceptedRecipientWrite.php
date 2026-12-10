@@ -14,7 +14,7 @@ use Closure;
 use craft\db\Command;
 
 /**
- * One-shot scheduling or failure seam immediately before a recipient write.
+ * One-shot scheduling or failure seam immediately before a successful delivery is recorded.
  * The test owns and restores both the callback and database command class.
  *
  * @since 5.16.0
@@ -27,7 +27,7 @@ final class InterceptedRecipientWrite extends Command
     public function execute(): int
     {
         $sql = $this->getSql();
-        if (self::$beforeWrite !== null && str_starts_with($sql, 'UPDATE') && str_contains($sql, 'campaignmanager_recipients')) {
+        if (self::$beforeWrite !== null && str_starts_with($sql, 'UPDATE') && str_contains($sql, 'campaignmanager_recipients') && str_contains($sql, 'invitationExpiryDate')) {
             $callback = self::$beforeWrite;
             self::$beforeWrite = null;
             $result = $callback();

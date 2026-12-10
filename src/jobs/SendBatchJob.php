@@ -453,6 +453,7 @@ class SendBatchJob extends BaseJob implements RetryableJobInterface
                     'campaignId' => $this->campaignId,
                     'siteId' => $this->siteId,
                     'smsSendDate' => null,
+                    'smsAttemptUid' => null,
                 ]);
                 if ($recipient !== null && !empty($recipient->sms) && !$recipient->hasSubmission() &&
                     ($recipient->emailSendDate === null || !$recipient->invitationIsExpired())) {
@@ -525,6 +526,17 @@ class SendBatchJob extends BaseJob implements RetryableJobInterface
                     'channel' => $channel,
                 ]);
 
+                return self::OUTCOME_SKIPPED;
+            }
+
+            $attemptUid = $channel === 'sms' ? $pending->smsAttemptUid : $pending->emailAttemptUid;
+            if ($attemptUid !== null) {
+                $this->logWarning('Skipping invitation with unknown delivery outcome', [
+                    'campaignId' => $this->campaignId,
+                    'recipientId' => $recipientId,
+                    'channel' => $channel,
+                    'attemptUid' => $attemptUid,
+                ]);
                 return self::OUTCOME_SKIPPED;
             }
 

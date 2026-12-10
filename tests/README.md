@@ -39,8 +39,10 @@ exact Twig cache key, is ever removed; no other compiled template is touched.
 suite and disposable project. It replaces Guzzle transport with synthetic
 responses, refuses other HTTP delivery, rejects mailer transport and queue-worker
 execution, and reports intercepted versus real requests. Disposable PHP children
-also disable socket/cURL/mail functions and URL streams. No test starts a worker;
-batches are invoked directly and only their owned queue payloads are inspected.
+also disable socket/cURL/mail functions and URL streams. Tests invoke batches directly, with the queue execution guard enabled.
+The interrupted-delivery test forks an isolated process, reserves only its
+fixture row and kills that process after recorded acceptance. It checks the
+same row on its second reservation, then runs an overlapping batch.
 
 `ProviderTransportTestCase` runs the real SMS Manager 5.18.1 shared result/guard path with a synthetic
 MPP/Twilio account and intercepted endpoint. Custom providers exercise the optional transport interface without HTTP. Deterministic interleaving covers admission races and overlapping campaigns; controlled clocks cover expiry without sleeps. It requires a disposable database, owns exact guard scope

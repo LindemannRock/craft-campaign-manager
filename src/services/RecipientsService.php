@@ -308,7 +308,17 @@ class RecipientsService extends Component
         $providerHandle = $providerHandle ?? $campaign->providerHandle;
         $senderIdHandle = $senderIdHandle ?? $campaign->senderHandle;
 
-        $result = $this->sendSmsInvitationWithDetails($smsInvitationMessage, $recipient, $providerHandle, $senderIdHandle);
+        if (Craft::$app->getDb()->getTransaction()?->getIsActive()) {
+            return ['success' => false, 'failureCode' => 'guard-unavailable', 'failureScope' => 'transport', 'retryAfterSeconds' => null];
+        }
+        $uid = InvitationDeliveryHelper::beginAttempt($recipient, 'sms');
+        try {
+            $result = $this->sendSmsInvitationWithDetails($smsInvitationMessage, $recipient, $providerHandle, $senderIdHandle);
+        } catch (\Exception $e) {
+            // Preserve the ordinary exception retry contract for failed SMS dispatch.
+            InvitationDeliveryHelper::releaseAttempt($recipient, 'sms', $uid);
+            throw $e;
+        }
         if ($result['success']) {
             try {
                 InvitationDeliveryHelper::recordSuccess($recipient, 'sms');
@@ -316,6 +326,19 @@ class RecipientsService extends Component
                 $this->logError('Accepted SMS delivery could not be recorded', ['recipientId' => $recipient->id, 'error' => $e->getMessage()]);
                 return ['success' => false, 'failureCode' => 'provider-error', 'failureScope' => 'unknown', 'retryAfterSeconds' => null];
             }
+        } else {
+            if ($result['failureCode'] === 'transport-uncertain') {
+                $this->logWarning('SMS Manager returned a transport-uncertain hold', [
+                    'campaignId' => $campaign->id,
+                    'recipientId' => $recipient->id,
+                    'attemptUid' => $uid,
+                ]);
+            }
+            // The transport returned a result. Keep its code and delay intact:
+            // only SendBatchJob decides whether this hold has a continuation.
+            // A returned transport-uncertain hold allows explicit recovery
+            // after release. Process loss before this write leaves the UID.
+            InvitationDeliveryHelper::releaseAttempt($recipient, 'sms', $uid);
         }
 
         return $result;

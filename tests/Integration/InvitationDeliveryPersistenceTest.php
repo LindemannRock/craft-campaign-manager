@@ -124,7 +124,8 @@ final class InvitationDeliveryPersistenceTest extends InvitationDeliveryTestCase
             InterceptedRecipientWrite::$beforeWrite = null;
         }
         self::assertNotNull($failure, 'Accepted transport with no durable write must surface as a failure.');
-        self::assertCount(1, $this->sentTo($channel), 'Persistence failure cannot repeat transport inside this attempt.');
+        $this->runBatch($this->channelBatch($campaign, [$recipient], $channel));
+        self::assertCount(1, $this->sentTo($channel), 'Persistence failure cannot repeat transport on replay.');
         self::assertNull($this->sendDate($recipient, $channel));
         self::assertSame('2026-03-15 09:00:00', $this->reloadRecipient($recipient)->invitationExpiryDate?->format('Y-m-d H:i:s'));
         $this->assertDeliveryLockIsFree($recipient, $channel);

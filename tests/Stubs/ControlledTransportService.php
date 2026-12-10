@@ -34,8 +34,14 @@ final class ControlledTransportService extends TransportService
         return $status;
     }
 
+    public bool $failNextClockRead = false;
+
     protected function now(): int
     {
+        if ($this->failNextClockRead) {
+            $this->failNextClockRead = false;
+            throw new \RuntimeException('Synthetic transport completion failure.');
+        }
         return $this->time;
     }
 }

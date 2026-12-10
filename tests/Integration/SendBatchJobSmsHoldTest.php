@@ -171,6 +171,21 @@ final class SendBatchJobSmsHoldTest extends InvitationDeliveryTestCase
         }
     }
 
+    public function testUncertainResponseHoldsLaterSmsEvenWithARetryDelay(): void
+    {
+        $campaign = $this->seedDeliverableCampaign();
+        $first = $this->seedPendingRecipient($campaign);
+        $later = $this->seedPendingRecipient($campaign);
+        $this->smsProvider->answers = [['success' => false, 'failureCode' => 'transport-uncertain', 'failureScope' => 'transport', 'retryAfterSeconds' => 60]];
+        $this->runBatch($this->batch($campaign, [$first, $later]));
+        self::assertSame([$first->sms], $this->sentTo(self::SMS));
+        self::assertSame([$first->email, $later->email], $this->sentTo(self::EMAIL));
+        self::assertSame([], $this->queuedJobs((int)$campaign->id));
+        self::assertNull($this->reloadRecipient($first)->smsAttemptUid);
+        self::assertNull($this->reloadRecipient($later)->smsAttemptUid);
+        self::assertNull($this->sendDate($first, self::SMS));
+    }
+
     public function testFirstSharedProviderHoldStopsSmsWithoutOrdinaryErrors(): void
     {
         foreach (['rate-limited', 'provider-unavailable'] as $code) {

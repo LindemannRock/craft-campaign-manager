@@ -85,6 +85,55 @@ final class CampaignSharedTransportTest extends ProviderTransportTestCase
         }
     }
 
+    public function testExplicitRunRecoversOnceAfterReturnedUncertainHoldIsReleased(): void
+    {
+        $campaign = $this->mppCampaign();
+        $recipient = $this->seedPendingRecipient($campaign);
+        $expiry = $this->reloadRecipient($recipient)->invitationExpiryDate;
+        $batch = $this->channelBatch($campaign, [$recipient], self::SMS);
+        $before = TransportIsolation::$interceptedRequests;
+        TransportIsolation::$responses = new MockHandler([
+            function(): Response {
+                // The next guard write after HTTP cannot complete. SMS Manager
+                // returns transport-uncertain and retains a manual hold.
+                $this->guard->failNextClockRead = true;
+                return new Response(200, [], 'error,user is inactive');
+            },
+        ]);
+        $this->runBatch($batch);
+        $stored = $this->reloadRecipient($recipient);
+        self::assertNull($stored->smsAttemptUid);
+        self::assertNull($stored->smsSendDate);
+        self::assertEquals($expiry, $stored->invitationExpiryDate);
+        self::assertCount(0, $this->queuedJobs((int)$campaign->id));
+        $context = $this->guard->contextForProvider($this->provider);
+        $hold = $this->guard->status($context)['holds'][0];
+        self::assertSame('admission-uncertain', $hold['type']);
+        self::assertNull($hold['recoveryAt']);
+        $this->runBatch($batch);
+        self::assertSame($before + 1, TransportIsolation::$interceptedRequests);
+        self::assertCount(0, $this->queuedJobs((int)$campaign->id));
+
+        $user = $this->actAsUserRestrictedTo([$this->siteId], []);
+        try {
+            self::assertTrue($this->guard->release($context, $hold['lane'], $hold['token'], (int)$user->id));
+            self::assertCount(0, $this->queuedJobs((int)$campaign->id));
+            self::assertSame($before + 1, TransportIsolation::$interceptedRequests);
+            (new ProcessCampaignJob(['campaignId' => (int)$campaign->id, 'siteId' => $this->siteId, 'sendEmail' => false]))->execute(Craft::$app->getQueue());
+            $queued = $this->queuedJobs((int)$campaign->id);
+            self::assertCount(1, $queued);
+            self::assertSame([(int)$recipient->id], $queued[0]->recipientIds);
+            $this->http('OK,smsid:synthetic-recovered,mobiles:1');
+            $this->runBatch($queued[0]);
+            $this->runBatch($queued[0]);
+            self::assertSame($before + 2, TransportIsolation::$interceptedRequests);
+            self::assertNotNull($this->sendDate($recipient, self::SMS));
+            self::assertNotNull($this->reloadRecipient($recipient)->smsAttemptUid);
+        } finally {
+            Craft::$app->getDb()->createCommand()->delete(TransportService::RELEASE_TABLE, ['releasedBy' => $user->id])->execute();
+        }
+    }
+
     public function testExistingHoldWithOnlyInvitationWaitingRecipientsRetainsOneSmsContinuation(): void
     {
         $campaign = $this->mppCampaign();
@@ -130,6 +179,8 @@ final class CampaignSharedTransportTest extends ProviderTransportTestCase
         $continuations = $this->queuedJobsWithDelay((int)$campaign->id);
         self::assertCount($timed ? 1 : 0, $continuations);
         if ($timed) {
+            self::assertNull($this->reloadRecipient($recipients[1])->smsAttemptUid);
+            self::assertNull($this->reloadRecipient($recipients[2])->smsAttemptUid);
             self::assertSame(60, $continuations[0]['delay']);
             self::assertSame([(int)$recipients[1]->id, (int)$recipients[2]->id], $continuations[0]['job']->recipientIds);
             self::assertTrue($continuations[0]['job']->onlyWhileCampaignEnabled);
@@ -149,6 +200,9 @@ final class CampaignSharedTransportTest extends ProviderTransportTestCase
             try {
                 TransportIsolation::$responses = new MockHandler([new Response(201, [], '{"sid":"SMtwo"}'), new Response(201, [], '{"sid":"SMthree"}')]);
                 $this->runBatch(unserialize(serialize($continuations[0]['job'])));
+                self::assertSame($before + 4, TransportIsolation::$interceptedRequests);
+                self::assertNotNull($this->reloadRecipient($recipients[1])->smsAttemptUid);
+                self::assertNotNull($this->reloadRecipient($recipients[2])->smsAttemptUid);
                 // An overlapping old job skips every recorded success.
                 $this->runBatch($batch);
                 self::assertSame($before + 4, TransportIsolation::$interceptedRequests);

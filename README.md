@@ -273,7 +273,7 @@ Recovery depends on the result:
 | Guard busy | Queues one delayed SMS-only continuation for this batch's remaining pending recipients, using SMS Manager's bounded delay. No provider attempt occurred. |
 | IP blocked, rate limited, provider unavailable, or cooldown with a recovery delay | Queues one delayed SMS-only continuation, no earlier than the supplied delay or the recipients' invitation delay. |
 | Account unavailable, any hold without a recovery delay, or guard unavailable | Finishes without automatic SMS recovery. Recipients remain pending for an explicit later Run Campaign. |
-| Transport uncertain | Finishes without automatic replay. Use the same manual recovery flow. A later explicit Run Campaign treats the unrecorded SMS as pending. |
+| Transport uncertain | Stops further SMS in the batch and queues no timed continuation. Email continues. Once the hold is released, a later Run Campaign can try the pending recipient again. |
 | Invalid recipient or ordinary provider error | Counts the ordinary failure and continues to later recipients, as before. |
 
 Continuations send SMS only and recheck campaign enablement, recipient ownership, pending status, responses and expiry. If another job already sent an invitation, it is not sent again. A later hold can postpone or stop recovery. No worker waits or sleeps for a hold to expire.
@@ -284,7 +284,9 @@ For manual recovery, resolve the underlying problem and release the applicable h
 
 SMS Manager owns hold scope, admission and expiry. Account holds affect the matching credentials; transport holds affect the provider type across accounts. Unaffected providers and accounts remain eligible. Campaign Manager checks current status and still checks the actual send result, since another job can create a hold between those checks. Custom providers can opt into SMS Manager's shared transport contract; providers without that optional contract retain ordinary dispatch behavior.
 
-A successful recorded send is not repeated. If a provider delivered an SMS but success was never recorded, it still appears pending. A timed continuation or an explicit later Run Campaign can resend that message. A recovery delay indicates when another attempt is allowed; it is not proof of non-delivery. Explicit transport-uncertain outcomes never create an automatic continuation.
+Campaign Manager records an attempt ID before dispatching each email or SMS. If the worker stops before saving a result, later batches skip that recipient on that channel and log the unknown outcome. The sent date stays blank and only a confirmed delivery starts the shared expiry window. A worker that stops just before contacting the transport can therefore leave an invitation unsent.
+
+When upgrading from 5.17.0, pause new queue reservations, let active workers finish, back up, deploy, run `craft up`, then restart workers. Existing sent dates remain authoritative. A blank attempt ID means there is no recorded attempt. Previously queued batches check the new columns when they execute. If rolling back, keep workers paused until every attempt ID with a blank sent date on that channel is accounted for. Older code ignores those IDs.
 
 ### Viewing Analytics
 
@@ -495,6 +497,8 @@ logs are not rewritten; export again to obtain corrected campaign names.
 2. **Check Bitly API key**: Required for SMS URL shortening
 3. **Check queue is running**: `./craft queue/run`
 4. **Check logs**: Campaign Manager → Logs
+
+If Campaign Manager logs “Skipping invitation with unknown delivery outcome”, match the recipient, channel and attempt ID in the warning against your mail or SMS delivery records. Re-running the campaign skips that unresolved channel. Other eligible invitations continue.
 
 ### SMS Remains Pending While Email Is Sent
 

@@ -32,10 +32,12 @@ use verbb\formie\elements\Submission;
  * @property string|null $name
  * @property string|null $email
  * @property string|null $emailInvitationCode
+ * @property string|null $emailAttemptUid
  * @property \DateTime|null $emailSendDate
  * @property \DateTime|null $emailOpenDate
  * @property string|null $sms
  * @property string|null $smsInvitationCode
+ * @property string|null $smsAttemptUid
  * @property \DateTime|null $smsSendDate
  * @property \DateTime|null $smsOpenDate
  * @property int|null $submissionId
