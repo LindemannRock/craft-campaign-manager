@@ -43,6 +43,10 @@ also disable socket/cURL/mail functions and URL streams. Tests invoke batches di
 The interrupted-delivery test forks an isolated process, reserves only its
 fixture row and kills that process after recorded acceptance. It checks the
 same row on its second reservation, then runs an overlapping batch.
+The campaign admission tests permit Craft to execute only the exact parent
+or child row for their disposable campaign. They count distinct queue IDs,
+including children that finish before the parent resumes, and record proxy
+notifications without contacting an external queue.
 
 `ProviderTransportTestCase` runs the real SMS Manager 5.18.1 shared result/guard path with a synthetic
 MPP/Twilio account and intercepted endpoint. Custom providers exercise the optional transport interface without HTTP. Deterministic interleaving covers admission races and overlapping campaigns; controlled clocks cover expiry without sleeps. It requires a disposable database, owns exact guard scope

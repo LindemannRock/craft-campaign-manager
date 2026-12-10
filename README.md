@@ -239,6 +239,8 @@ Ahmed Ali,ahmed@example.com,96598765432,ar
 2. Click **Run Campaign**
 3. Invitations will be queued and sent in batches
 
+On Craft’s database queue, an interrupted campaign run resumes with its remaining batches. A batch already queued by that run keeps its place, even if it finished while the parent worker was offline. Selecting **Run Campaign** again starts a separate run for recipients who are still pending.
+
 #### All Campaigns
 
 1. Navigate to **Campaign Manager → Campaigns**
@@ -492,6 +494,8 @@ needed for this display issue. Existing exported files and historical activity
 logs are not rewritten; export again to obtain corrected campaign names.
 
 ### Invitations Not Sending
+
+If a worker stopped while queuing a campaign’s batches, let Craft resume that parent job. Choosing **Run Campaign** creates a new run. When installing this update, pause new reservations and let active parents finish. If an old parent already stopped mid-run, reconcile its children before retrying it. Earlier versions did not save that admission history.
 
 1. **Check SMS Manager is configured**: Ensure providers and sender IDs are set up
 2. **Check Bitly API key**: Required for SMS URL shortening

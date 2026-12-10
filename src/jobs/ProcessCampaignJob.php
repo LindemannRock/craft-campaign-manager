@@ -9,9 +9,12 @@
 namespace lindemannrock\campaignmanager\jobs;
 
 use Craft;
+use craft\db\Query;
 use craft\helpers\DateTimeHelper;
 use craft\helpers\Queue;
 use craft\queue\BaseJob;
+use craft\queue\jobs\Proxy;
+use craft\queue\Queue as CraftQueue;
 use Exception;
 use lindemannrock\base\traits\QueueTtrTrait;
 use lindemannrock\campaignmanager\CampaignManager;
@@ -22,6 +25,8 @@ use lindemannrock\campaignmanager\records\ActivityLogRecord;
 use lindemannrock\campaignmanager\records\CampaignRecord;
 use lindemannrock\campaignmanager\records\RecipientRecord;
 use lindemannrock\logginglibrary\traits\LoggingTrait;
+use RuntimeException;
+use yii\queue\ExecEvent;
 use yii\queue\RetryableJobInterface;
 
 /**
@@ -39,6 +44,27 @@ class ProcessCampaignJob extends BaseJob implements RetryableJobInterface
     use LoggingTrait;
 
     public const BATCH_SIZE = 50;
+
+    private ?string $reservedRow = null;
+
+    /** @var list<array{0: list<int>, 1: int}>|null Remaining batches in reverse order with absolute due times. */
+    private ?array $remaining = null;
+    private int $plannedRecipients = 0;
+    private int $plannedBatches = 0;
+    private ?string $pendingProxy = null;
+
+    /**
+     * Bind only a real Craft reservation to its durable parent row.
+     *
+     * @internal
+     * @since 5.18.0
+     */
+    public static function onReservation(ExecEvent $event): void
+    {
+        if ($event->job instanceof self) {
+            $event->job->reservedRow = (string)$event->id;
+        }
+    }
 
     /**
      * @var int Campaign ID
@@ -118,62 +144,177 @@ class ProcessCampaignJob extends BaseJob implements RetryableJobInterface
             return;
         }
 
-        // Get pending recipient IDs (not full records to save memory), each
-        // with how long it still has to wait for the campaign's invitation delay
-        $waitByRecipientId = $this->getPendingRecipientWaits($campaign);
-        $totalRecipients = count($waitByRecipientId);
-
-        $this->logInfo('Processing campaign', [
-            'campaignId' => $this->campaignId,
-            'siteId' => $this->siteId,
-            'pendingRecipients' => $totalRecipients,
-        ]);
-
-        if ($totalRecipients === 0) {
-            $this->logInfo('No pending recipients to process');
+        if ($queue instanceof CraftQueue && $this->reservedRow !== null) {
+            $this->resumeBatches($queue, $campaign);
             return;
         }
 
-        // Split into batches and queue each batch. Recipients eligible now
-        // are batched first and sent now. The rest are in the order they
-        // become eligible, so each of their batches waits as long as its
-        // last recipient and no recipient is sent to before its time.
-        $ready = array_keys(array_filter($waitByRecipientId, static fn(int $wait): bool => $wait === 0));
-        $waiting = array_keys(array_filter($waitByRecipientId, static fn(int $wait): bool => $wait > 0));
+        // Direct invocations and queues without a Craft database reservation.
+        $this->planBatches($campaign);
+        if ($this->plannedBatches === 0) {
+            return;
+        }
+        while ($this->remaining !== []) {
+            [$ids, $due] = array_pop($this->remaining);
+            $this->pushBatch($ids, $due);
+            $this->setProgress($queue, 1 - count($this->remaining) / $this->plannedBatches);
+        }
+        $this->logAdmission();
+    }
+
+    private function planBatches(CampaignRecord $campaign): void
+    {
+        $now = DateTimeHelper::now();
+        $waits = $this->getPendingRecipientWaits($campaign, $now);
+        $ready = array_keys(array_filter($waits, static fn(int $wait): bool => $wait === 0));
+        $waiting = array_keys(array_filter($waits, static fn(int $wait): bool => $wait > 0));
         $batches = array_merge(array_chunk($ready, self::BATCH_SIZE), array_chunk($waiting, self::BATCH_SIZE));
-        $totalBatches = count($batches);
-
-        $this->logInfo('Creating batch jobs', [
-            'totalBatches' => $totalBatches,
-            'batchSize' => self::BATCH_SIZE,
+        $this->remaining = [];
+        foreach (array_reverse($batches) as $ids) {
+            $this->remaining[] = [$ids, $now->getTimestamp() + $waits[end($ids)]];
+        }
+        $this->plannedRecipients = count($waits);
+        $this->plannedBatches = count($batches);
+        $this->logInfo('Processing campaign', [
+            'campaignId' => $this->campaignId,
+            'siteId' => $this->siteId,
+            'pendingRecipients' => $this->plannedRecipients,
         ]);
+        if ($this->plannedBatches === 0) {
+            $this->logInfo('No pending recipients to process');
+        } else {
+            $this->logInfo('Creating batch jobs', ['totalBatches' => $this->plannedBatches, 'batchSize' => self::BATCH_SIZE]);
+        }
+    }
 
-        foreach ($batches as $index => $batchIds) {
-            $wait = $waitByRecipientId[end($batchIds)];
-            Queue::push(new SendBatchJob([
+    /** @param list<int> $ids */
+    private function pushBatch(array $ids, int $due, ?CraftQueue $destination = null): string
+    {
+        $wait = max(0, $due - DateTimeHelper::currentTimeStamp());
+        $id = Queue::push(new SendBatchJob([
+            'campaignId' => $this->campaignId,
+            'siteId' => $this->siteId,
+            'recipientIds' => $ids,
+            'sendSms' => $this->sendSms,
+            'sendEmail' => $this->sendEmail,
+            'triggeredByUserId' => $this->triggeredByUserId,
+            'onlyWhileCampaignEnabled' => true,
+        ]), null, $wait, null, $destination);
+        if ($wait > 0) {
+            $this->logInfo('Batch waits for the invitation delay', [
                 'campaignId' => $this->campaignId,
                 'siteId' => $this->siteId,
-                'recipientIds' => $batchIds,
-                'sendSms' => $this->sendSms,
-                'sendEmail' => $this->sendEmail,
-                'triggeredByUserId' => $this->triggeredByUserId,
-                // Nothing is sent if the campaign is disabled for the site by
-                // the time the batch runs, however long it waited
-                'onlyWhileCampaignEnabled' => true,
-            ]), null, $wait);
+                'recipientCount' => count($ids),
+                'waitSeconds' => $wait,
+            ]);
+        }
+        return $id ?? throw new RuntimeException('Campaign batch admission was declined.');
+    }
 
-            if ($wait > 0) {
-                $this->logInfo('Batch waits for the invitation delay', [
-                    'campaignId' => $this->campaignId,
-                    'siteId' => $this->siteId,
-                    'recipientCount' => count($batchIds),
-                    'waitSeconds' => $wait,
-                ]);
-            }
-
-            $this->setProgress($queue, ($index + 1) / $totalBatches);
+    private function resumeBatches(CraftQueue $queue, CampaignRecord $campaign): void
+    {
+        $db = $queue->db;
+        if ($db->getTransaction() !== null) {
+            throw new RuntimeException('Campaign batch admission requires an independent queue transaction.');
+        }
+        $component = array_search($queue, Craft::$app->getComponents(false), true);
+        if (!is_string($component)) {
+            throw new RuntimeException('Campaign batch admission requires a registered queue.');
         }
 
+        $notified = null;
+        do {
+            $notify = null;
+            $progress = null;
+            // Serialize just one admission at a time. Another reservation may
+            // have committed more children or finished since this job was loaded.
+            $again = $db->transaction(function() use ($queue, $campaign, $db, $component, $notified, &$notify, &$progress): bool {
+                $exists = $db->createCommand('SELECT [[id]] FROM ' . $db->quoteTableName($queue->tableName) .
+                    ' WHERE [[id]] = :id FOR UPDATE', [':id' => $this->reservedRow])->queryScalar();
+                if ($exists === false) {
+                    return false;
+                }
+                // Craft handles driver-specific binary payload decoding here.
+                $stored = $queue->getJobDetails($this->reservedRow)['job'];
+                if (!$stored instanceof self) {
+                    throw new RuntimeException('The stored campaign parent changed.');
+                }
+                if ($stored->remaining === null) {
+                    $stored->planBatches($campaign);
+                    if ($stored->remaining === []) {
+                        $stored->saveCheckpoint($queue, $this->reservedRow);
+                        return false;
+                    }
+                }
+                if ($stored->pendingProxy !== null) {
+                    if ($stored->pendingProxy !== $notified) {
+                        $notify = $stored->pendingProxy;
+                        return true;
+                    }
+                    $stored->pendingProxy = null;
+                    if ($stored->remaining === []) {
+                        $stored->saveCheckpoint($queue, $this->reservedRow);
+                    }
+                }
+                if ($stored->remaining === []) {
+                    return false;
+                }
+                [$ids, $due] = array_pop($stored->remaining);
+                $destination = $queue->proxyQueue === null ? $queue : new CampaignBatchQueue($queue, $component);
+                $childId = $stored->pushBatch($ids, $due, $destination);
+                if ($queue->proxyQueue !== null) {
+                    $stored->pendingProxy = $childId;
+                }
+                $stored->saveCheckpoint($queue, $this->reservedRow);
+                if ($stored->remaining === []) {
+                    $stored->logAdmission();
+                }
+                $progress = (int)round(100 * (1 - count($stored->remaining) / $stored->plannedBatches));
+                return true;
+            });
+            if ($progress !== null) {
+                // Heartbeat even while a large campaign stays at the same percent.
+                $queue->setProgress($progress);
+            }
+            if ($notify !== null) {
+                $this->notifyProxy($queue, $component, $notify);
+                $notified = $notify;
+            }
+        } while ($again);
+    }
+
+    private function saveCheckpoint(CraftQueue $queue, string $row): void
+    {
+        $written = $queue->db->createCommand()->update($queue->tableName, [
+            'job' => $queue->serializer->serialize($this),
+        ], ['id' => $row])->execute();
+        if ($written !== 1) {
+            throw new RuntimeException('Campaign parent checkpoint could not be saved.');
+        }
+    }
+
+    private function notifyProxy(CraftQueue $queue, string $component, string $childId): void
+    {
+        if ($queue->proxyQueue === null) {
+            // A site may have switched back to a native worker between reservations.
+            return;
+        }
+        $child = $queue->db->usePrimary(fn() => (new Query())->from($queue->tableName)->select(['delay', 'timePushed', 'priority', 'ttr'])
+            ->where(['id' => $childId, 'fail' => false, 'timeUpdated' => null])->one($queue->db));
+        if ($child === false) {
+            return;
+        }
+        $delay = max(0, $child['timePushed'] + $child['delay'] - DateTimeHelper::currentTimeStamp());
+        $proxy = new Proxy(['queue' => $component, 'jobId' => $childId]);
+        if (Queue::push($proxy, (int)$child['priority'] === 1024 ? null : (int)$child['priority'], $delay, (int)$child['ttr'], $queue->proxyQueue) === null) {
+            throw new RuntimeException('Campaign batch proxy notification was declined.');
+        }
+    }
+
+    private function logAdmission(): void
+    {
+        $totalBatches = $this->plannedBatches;
+        $totalRecipients = $this->plannedRecipients;
         $this->logInfo('Batch jobs queued', [
             'campaignId' => $this->campaignId,
             'totalBatches' => $totalBatches,
@@ -206,7 +347,7 @@ class ProcessCampaignJob extends BaseJob implements RetryableJobInterface
      *
      * @return array<int, int> Seconds to wait by recipient ID; 0 when eligible now
      */
-    private function getPendingRecipientWaits(CampaignRecord $campaign): array
+    private function getPendingRecipientWaits(CampaignRecord $campaign, \DateTime $now): array
     {
         // Load translatable content for this site
         $content = $campaign->getContentForSite($this->siteId);
@@ -291,7 +432,6 @@ class ProcessCampaignJob extends BaseJob implements RetryableJobInterface
         }
 
         $waits = [];
-        $now = DateTimeHelper::now();
         foreach ($rows as $row) {
             $waits[(int)$row['id']] = InvitationScheduleHelper::secondsUntilEligible((string)$row['dateCreated'], $campaign->invitationDelayPeriod, $now);
         }

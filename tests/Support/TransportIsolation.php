@@ -14,8 +14,11 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\Response;
+use lindemannrock\campaignmanager\jobs\ProcessCampaignJob;
+use lindemannrock\campaignmanager\jobs\SendBatchJob;
 use yii\base\Event;
 use yii\mail\BaseMailer;
+use yii\queue\ExecEvent;
 use yii\queue\Queue;
 
 /**
@@ -27,6 +30,9 @@ final class TransportIsolation
 {
     public static int $interceptedRequests = 0;
     public static ?MockHandler $responses = null;
+    private static int $ownedExecutions = 0;
+    private static ?string $ownedRow = null;
+    private static ?int $ownedCampaign = null;
     private static bool $installed = false;
 
     public static function install(): void
@@ -52,10 +58,38 @@ final class TransportIsolation
             return new Client($config);
         });
         Event::on(BaseMailer::class, BaseMailer::EVENT_BEFORE_SEND, self::deny(...));
-        Event::on(Queue::class, Queue::EVENT_BEFORE_EXEC, self::deny(...));
-        register_shutdown_function(static function(): void {
-            fwrite(STDERR, 'Campaign transport isolation: intercepted=' . self::$interceptedRequests . "; real=0; queue-workers=0\n");
+        Event::on(Queue::class, Queue::EVENT_BEFORE_EXEC, static function(Event $event): void {
+            if (!$event instanceof ExecEvent || $event->sender !== Craft::$app->getQueue() || self::$ownedRow === null || (string)$event->id !== self::$ownedRow ||
+                !($event->job instanceof ProcessCampaignJob || $event->job instanceof SendBatchJob) ||
+                $event->job->campaignId !== self::$ownedCampaign) {
+                self::deny();
+            }
+            self::$ownedExecutions++;
         });
+        register_shutdown_function(static function(): void {
+            fwrite(STDERR, 'Campaign transport isolation: intercepted=' . self::$interceptedRequests . "; real=0; queue-workers=0; owned-row-executions=" . self::$ownedExecutions . "\n");
+        });
+    }
+
+    /**
+     * Execute only the named campaign fixture row in the disposable project.
+     *
+     * @since 5.18.0
+     */
+    public static function executeCampaignRow(string $row, int $campaign): bool
+    {
+        $queue = Craft::$app->getQueue();
+        if (!$queue instanceof \craft\queue\Queue || !str_contains((string)constant('CRAFT_BASE_PATH'), '/campaign-manager-fixture-')) {
+            self::deny();
+        }
+        self::$ownedRow = $row;
+        self::$ownedCampaign = $campaign;
+        try {
+            return $queue->executeJob($row);
+        } finally {
+            self::$ownedRow = null;
+            self::$ownedCampaign = null;
+        }
     }
 
     public static function deny(): never

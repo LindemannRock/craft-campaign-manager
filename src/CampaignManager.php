@@ -23,6 +23,7 @@ use craft\events\RegisterTemplateRootsEvent;
 use craft\events\RegisterUrlRulesEvent;
 use craft\events\RegisterUserPermissionsEvent;
 use craft\models\FieldLayout;
+use craft\queue\Queue;
 use craft\services\Dashboard;
 use craft\services\Elements;
 use craft\services\Plugins;
@@ -39,6 +40,7 @@ use lindemannrock\campaignmanager\behaviors\CampaignQueryBehavior;
 use lindemannrock\campaignmanager\behaviors\FormBehavior;
 use lindemannrock\campaignmanager\elements\Campaign;
 use lindemannrock\campaignmanager\integrations\SmsManagerIntegration;
+use lindemannrock\campaignmanager\jobs\ProcessCampaignJob;
 use lindemannrock\campaignmanager\models\Settings;
 use lindemannrock\campaignmanager\services\AnalyticsService;
 use lindemannrock\campaignmanager\services\CampaignsService;
@@ -402,6 +404,8 @@ class CampaignManager extends Plugin
      */
     private function registerEventHandlers(): void
     {
+        Event::on(Queue::class, Queue::EVENT_BEFORE_EXEC, [ProcessCampaignJob::class, 'onReservation']);
+
         // Register Campaign element type
         Event::on(
             Elements::class,
