@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.17.1](https://github.com/LindemannRock/craft-campaign-manager/compare/v5.17.0...v5.17.1) (2026-12-11)
+
+
+### Fixed
+
+* **deps:** require Craft 5.12.6, Base 5.41.1, Logging 5.21.2, SMS Manager 5.19.1, Formie 4.2.1 ([40e9081](https://github.com/LindemannRock/craft-campaign-manager/commit/40e9081c224c82c7a56f4b87c3860970df1caa69))
+* **queue:** resume campaign runs without queuing duplicate batches ([dc6daf9](https://github.com/LindemannRock/craft-campaign-manager/commit/dc6daf98cf8e1cad01dd077d3fe5923bd04ee538))
+* **recipients:** prevent duplicate invitations after worker interruption ([7b535a1](https://github.com/LindemannRock/craft-campaign-manager/commit/7b535a187aef689c1b3defa798a15fa308922f27))
+
 ## [5.17.0](https://github.com/LindemannRock/craft-campaign-manager/compare/v5.16.2...v5.17.0) - 2026-12-09
 
 
