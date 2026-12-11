@@ -21,7 +21,7 @@ use ReflectionMethod;
 /**
  * Replay the same reserved invitation after losing its worker at handoff.
  *
- * @since 5.18.0
+ * @since 5.17.1
  */
 final class InterruptedInvitationDeliveryTest extends InvitationDeliveryTestCase
 {

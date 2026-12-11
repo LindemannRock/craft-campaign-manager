@@ -27,7 +27,7 @@ use yii\queue\PushEvent;
 /**
  * Count committed child rows across reservations of the same campaign run.
  *
- * @since 5.18.0
+ * @since 5.17.1
  */
 final class CampaignBatchAdmissionTest extends InvitationDeliveryTestCase
 {

@@ -53,7 +53,7 @@ class InvitationDeliveryHelper
      * Commit a channel claim before handing an invitation to its transport.
      * A worker lost after this write leaves its attempt identifiable on replay.
      *
-     * @since 5.18.0
+     * @since 5.17.1
      */
     public static function beginAttempt(RecipientRecord $recipient, string $channel): string
     {
@@ -77,7 +77,7 @@ class InvitationDeliveryHelper
     /**
      * A returned failure releases only the claim belonging to this attempt.
      *
-     * @since 5.18.0
+     * @since 5.17.1
      */
     public static function releaseAttempt(RecipientRecord $recipient, string $channel, string $uid): void
     {

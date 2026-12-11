@@ -74,7 +74,7 @@ final class TransportIsolation
     /**
      * Execute only the named campaign fixture row in the disposable project.
      *
-     * @since 5.18.0
+     * @since 5.17.1
      */
     public static function executeCampaignRow(string $row, int $campaign): bool
     {

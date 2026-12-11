@@ -13,7 +13,7 @@ use craft\db\Migration;
 /**
  * Add independent invitation attempt identities to existing recipients.
  *
- * @since 5.18.0
+ * @since 5.17.1
  */
 class m261210_000000_add_invitation_attempt_uids extends Migration
 {

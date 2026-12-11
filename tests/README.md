@@ -48,7 +48,7 @@ or child row for their disposable campaign. They count distinct queue IDs,
 including children that finish before the parent resumes, and record proxy
 notifications without contacting an external queue.
 
-`ProviderTransportTestCase` runs the real SMS Manager 5.18.1 shared result/guard path with a synthetic
+`ProviderTransportTestCase` runs the real SMS Manager shared result/guard path (5.19.1 or newer) with a synthetic
 MPP/Twilio account and intercepted endpoint. Custom providers exercise the optional transport interface without HTTP. Deterministic interleaving covers admission races and overlapping campaigns; controlled clocks cover expiry without sleeps. It requires a disposable database, owns exact guard scope
 keys, restores logging/config/component swaps and removes its rows. Campaign
 page tests own their session, template cache and published-asset directories;

@@ -17,7 +17,7 @@ use yii\base\Event;
  * Writes a campaign child to the configured Craft queue without sending a proxy notification.
  *
  * @internal
- * @since 5.18.0
+ * @since 5.17.1
  */
 final class CampaignBatchQueue extends Queue
 {

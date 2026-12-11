@@ -57,7 +57,7 @@ class ProcessCampaignJob extends BaseJob implements RetryableJobInterface
      * Bind only a real Craft reservation to its durable parent row.
      *
      * @internal
-     * @since 5.18.0
+     * @since 5.17.1
      */
     public static function onReservation(ExecEvent $event): void
     {

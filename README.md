@@ -1,9 +1,11 @@
 # Campaign Manager for Craft CMS
 
 [![Latest Version](https://img.shields.io/packagist/v/lindemannrock/craft-campaign-manager.svg)](https://packagist.org/packages/lindemannrock/craft-campaign-manager)
-[![Craft CMS](https://img.shields.io/badge/Craft%20CMS-5.12.3%2B-orange.svg)](https://craftcms.com/)
+[![Craft CMS](https://img.shields.io/badge/Craft%20CMS-5.12.6%2B-orange.svg)](https://craftcms.com/)
 [![PHP](https://img.shields.io/badge/PHP-8.2%2B-blue.svg)](https://php.net/)
-[![Formie](https://img.shields.io/badge/Formie-4.1%2B-purple.svg)](https://verbb.io/craft-plugins/formie)
+[![Formie](https://img.shields.io/badge/Formie-4.2.1%2B-purple.svg)](https://verbb.io/craft-plugins/formie)
+[![SMS Manager](https://img.shields.io/badge/SMS%20Manager-5.19.1%2B-green.svg)](https://github.com/LindemannRock/craft-sms-manager)
+[![Logging Library](https://img.shields.io/badge/Logging%20Library-5.21.2%2B-green.svg)](https://github.com/LindemannRock/craft-logging-library)
 [![License](https://img.shields.io/packagist/l/lindemannrock/craft-campaign-manager.svg)](LICENSE.md)
 
 Campaign management for surveys with SMS and email invitations for Craft CMS 5.x.
@@ -58,41 +60,34 @@ This plugin is in active development and not yet available on the Craft Plugin S
 
 ## Requirements
 
-- Craft CMS 5.12.3 or greater
+- Craft CMS 5.12.6+
 - PHP 8.2 or greater
-- [Formie](https://verbb.io/craft-plugins/formie) 4.1 or later in the 4.x series
-- [SMS Manager](https://github.com/LindemannRock/craft-sms-manager) 5.18.1 or greater (required by Composer; install and enable in Craft for SMS delivery and shared provider transport protection)
-- [Logging Library](https://github.com/LindemannRock/craft-logging-library) 5.21.0 or greater (required by Composer; install in Craft for log viewing)
-- [Plugin Base](https://github.com/LindemannRock/craft-plugin-base) 5.40.0 or greater (required by Composer)
+- [Formie](https://verbb.io/craft-plugins/formie) 4.2.1+ (required by Composer; install in CP)
+- [SMS Manager](https://github.com/LindemannRock/craft-sms-manager) 5.19.1+ (required by Composer; install and enable in Craft for SMS delivery and shared provider transport protection)
+- [Logging Library](https://github.com/LindemannRock/craft-logging-library) 5.21.2+ (required by Composer; install in CP for log viewing)
+- [LindemannRock Plugin Base](https://github.com/LindemannRock/craft-plugin-base) 5.41.1+ (required by Composer)
 
 ## Installation
 
-### Via Composer (Development)
-
-Until published on Packagist, install directly from the repository:
+### Via Composer
 
 ```bash
-cd /path/to/project
-composer config repositories.campaign-manager vcs https://github.com/LindemannRock/craft-campaign-manager
-composer require lindemannrock/craft-campaign-manager:dev-main
-./craft plugin/install campaign-manager
-```
-
-### Via Composer (Production - Coming Soon)
-
-Once published on Packagist:
-
-```bash
-cd /path/to/project
 composer require lindemannrock/craft-campaign-manager
-./craft plugin/install campaign-manager
 ```
 
-### Via Plugin Store (Future)
+```bash
+php craft plugin/install campaign-manager
+```
 
-1. Go to the Plugin Store in your Craft control panel
-2. Search for "Campaign Manager"
-3. Click "Install"
+### Using DDEV
+
+```bash
+ddev composer require lindemannrock/craft-campaign-manager
+```
+
+```bash
+ddev craft plugin/install campaign-manager
+```
 
 ## Configuration
 

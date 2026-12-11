@@ -32,11 +32,11 @@
     },
     "require": {
         "php": "^8.2",
-        "craftcms/cms": "^5.12.3",
-        "lindemannrock/craft-plugin-base": "^5.40.0",
-        "lindemannrock/craft-logging-library": "^5.21.0",
-        "lindemannrock/craft-sms-manager": "^5.18.1",
-        "verbb/formie": "^4.1.0",
+        "craftcms/cms": "^5.12.6",
+        "lindemannrock/craft-plugin-base": "^5.41.1",
+        "lindemannrock/craft-logging-library": "^5.21.2",
+        "lindemannrock/craft-sms-manager": "^5.19.1",
+        "verbb/formie": "^4.2.1",
         "giggsey/libphonenumber-for-php": "^8.13"
     },
     "require-dev": {
