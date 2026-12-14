@@ -295,6 +295,32 @@ final class ActivityLogSiteScopeRecordingTest extends SiteRestrictedUserTestCase
         self::assertNotContains($siteC, $this->logSiteIds((int)$this->latestOwnedLog('campaigns_queued')->id));
     }
 
+    public function testBatchActivityKeepsItsSiteWhenTheCampaignInitiatorWasDeleted(): void
+    {
+        [$site] = $this->siteIds(1);
+        $campaign = $this->seedOwnedCampaign();
+        $campaign->emailInvitationMessage = 'Please take part.';
+        $this->saveTestElement($campaign, false, true, false);
+        $this->seedOwnedRecipient($campaign, $site);
+        $initiator = $this->actAsUserRestrictedTo([$site], self::CAMPAIGN_PERMISSIONS);
+        $job = new ProcessCampaignJob([
+            'campaignId' => (int)$campaign->id,
+            'siteId' => $site,
+            'sendSms' => false,
+            'sendEmail' => true,
+            'triggeredByUserId' => (int)$initiator->id,
+        ]);
+        $this->actAsUserRestrictedTo([$site], []);
+        self::assertTrue(Craft::$app->getElements()->deleteElement($initiator, true));
+        $job->execute(Craft::$app->getQueue());
+
+        self::assertSame(1, $this->ownedQueueJobCount());
+        $log = ActivityLogRecord::findOne(['campaignId' => $campaign->id, 'action' => 'campaign_batches_queued']);
+        self::assertNotNull($log);
+        self::assertNull($log->userId);
+        self::assertSame([$site], $this->logSiteIds((int)$log->id));
+    }
+
     public function testQueueJobsCoverTheirSite(): void
     {
         [$siteA] = $this->siteIds(2);

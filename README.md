@@ -488,6 +488,12 @@ site's title for recipients from another site. No reimport or data repair is
 needed for this display issue. Existing exported files and historical activity
 logs are not rewritten; export again to obtain corrected campaign names.
 
+### A Queue Job Fails While Recording Activity
+
+If a failed job mentions a foreign key on `campaignmanager_activity_logs.userId`, check the recipients’ SMS and email sent dates before retrying. An earlier version could fail while recording activity after invitations had already gone out, particularly if the account that queued the campaign was deleted during an invitation delay.
+
+Update Campaign Manager and restart long-running queue workers. Queued activity keeps its link to the person who started the job when that account still exists. If the account was removed or the job had no initiating user, the log leaves the user link empty. The request that runs the queue does not take credit for the campaign.
+
 ### Invitations Not Sending
 
 If a worker stopped while queuing a campaign’s batches, let Craft resume that parent job. Choosing **Run Campaign** creates a new run. When installing this update, pause new reservations and let active parents finish. If an old parent already stopped mid-run, reconcile its children before retrying it. Earlier versions did not save that admission history.

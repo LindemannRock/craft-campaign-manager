@@ -41,6 +41,8 @@ class ActivityLogsService extends Component
      * `siteScope` says which sites the logged operation covered. A `sites`
      * scope lists them in `siteIds`; `all` and `unknown` carry no site IDs.
      * A log without a scope is stored as `unknown`.
+     * Queue activity belongs to the original initiator when available.
+     * The request running the queue never supplies a fallback user.
      *
      * @param string $action
      * @param array{
@@ -64,10 +66,7 @@ class ActivityLogsService extends Component
 
         [$siteScope, $siteIds] = $this->normalizeSiteScope($context['siteScope'] ?? null, $context['siteIds'] ?? []);
 
-        $userId = $context['userId'] ?? Craft::$app->getUser()->getId();
-
         $record = new ActivityLogRecord([
-            'userId' => $userId ?: null,
             'campaignId' => $context['campaignId'] ?? null,
             'recipientId' => $context['recipientId'] ?? null,
             'action' => $action,
@@ -82,6 +81,11 @@ class ActivityLogsService extends Component
         $db = Craft::$app->getDb();
         $transaction = $db->beginTransaction();
         try {
+            if ($record->source === 'queue') {
+                $record->userId = $this->queueInitiatorId($context['userId'] ?? null);
+            } else {
+                $record->userId = ($context['userId'] ?? Craft::$app->getUser()->getId()) ?: null;
+            }
             $record->save(false);
             $this->insertSiteRows((int)$record->id, $siteIds);
             $transaction->commit();
@@ -93,6 +97,22 @@ class ActivityLogsService extends Component
         if ($settings->activityAutoTrimLogs ?? false) {
             $this->trimLogs();
         }
+    }
+
+    private function queueInitiatorId(?int $userId): ?int
+    {
+        if ($userId === null) {
+            return null;
+        }
+
+        // Keep the user row alive until the log insert acquires its foreign key.
+        $db = Craft::$app->getDb();
+        $lock = $db->getIsMysql() ? 'LOCK IN SHARE MODE' : 'FOR SHARE';
+        $id = $db->createCommand("SELECT [[id]] FROM {{%users}} WHERE [[id]] = :id $lock", [
+            ':id' => $userId,
+        ])->queryScalar();
+
+        return $id === false ? null : (int)$id;
     }
 
     /**

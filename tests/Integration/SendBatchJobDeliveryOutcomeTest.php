@@ -67,6 +67,35 @@ final class SendBatchJobDeliveryOutcomeTest extends InvitationDeliveryTestCase
         ];
     }
 
+    public static function batchInitiators(): iterable
+    {
+        yield 'original user still exists' => ['existing'];
+        yield 'original user deleted before delivery' => ['deleted'];
+        yield 'no original user' => ['missing'];
+    }
+
+    #[DataProvider('batchInitiators')]
+    public function testBatchActivityNeverUsesTheQueueRunnerAsInitiator(string $state): void
+    {
+        $campaign = $this->seedDeliverableCampaign();
+        $recipient = $this->seedPendingRecipient($campaign);
+        $initiator = $state === 'missing' ? null : $this->createTestUser('campaign-initiator');
+        $batch = $this->batch($campaign, [$recipient], ['triggeredByUserId' => $initiator?->id]);
+        if ($state === 'deleted') {
+            self::assertNotNull($initiator);
+            self::assertTrue(Craft::$app->getElements()->deleteElement($initiator, true));
+        }
+        $this->actAsUserRestrictedTo([$this->siteId], []);
+        $this->runBatch($batch);
+
+        self::assertSame([$recipient->email], $this->sentTo(self::EMAIL));
+        self::assertSame([$recipient->sms], $this->sentTo(self::SMS));
+        $logs = $this->batchLogs($campaign);
+        self::assertCount(1, $logs);
+        self::assertSame($state === 'existing' ? $initiator?->id : null, $logs[0]->userId);
+        self::assertSame([$this->siteId], $this->logSiteIds((int)$logs[0]->id));
+    }
+
     public function testAFailedChannelIsCountedWithoutUndoingTheChannelThatWasSent(): void
     {
         $campaign = $this->seedDeliverableCampaign();
