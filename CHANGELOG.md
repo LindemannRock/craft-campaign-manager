@@ -1,6 +1,6 @@
 # Changelog
 
-## [5.17.2](https://github.com/LindemannRock/craft-campaign-manager/compare/v5.17.1...v5.17.2) (2026-12-15)
+## [5.17.2](https://github.com/LindemannRock/craft-campaign-manager/compare/v5.17.1...v5.17.2) - 2026-12-15
 
 
 ### Fixed
