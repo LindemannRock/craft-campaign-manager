@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.17.2](https://github.com/LindemannRock/craft-campaign-manager/compare/v5.17.1...v5.17.2) (2026-12-15)
+
+
+### Fixed
+
+* **queue:** preserve campaign activity when the initiating user is missing ([6602575](https://github.com/LindemannRock/craft-campaign-manager/commit/660257582645673632b4a09fa844d59ec9975f55))
+
 ## [5.17.1](https://github.com/LindemannRock/craft-campaign-manager/compare/v5.17.0...v5.17.1) - 2026-12-11
 
 
