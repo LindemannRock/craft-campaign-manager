@@ -58,6 +58,8 @@ This plugin is in active development and not yet available on the Craft Plugin S
 - **User Permissions**: Granular access control for campaigns, recipients, analytics, and settings
 - **Logging**: Structured logging via Logging Library with configurable levels
 
+Choose **Norwegian Bokmål** as your Craft account language. For custom wording, use `translations/nb/campaign-manager.php`. Sites using `nb-NO` fall back to `nb`. Existing `no` and `no-NO` sites keep their `no` overrides. Nynorsk (`nn`) is separate.
+
 ## Requirements
 
 - Craft CMS 5.12.6+
