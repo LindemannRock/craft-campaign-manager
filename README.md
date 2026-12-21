@@ -1,11 +1,11 @@
 # Campaign Manager for Craft CMS
 
 [![Latest Version](https://img.shields.io/packagist/v/lindemannrock/craft-campaign-manager.svg)](https://packagist.org/packages/lindemannrock/craft-campaign-manager)
-[![Craft CMS](https://img.shields.io/badge/Craft%20CMS-5.12.6%2B-orange.svg)](https://craftcms.com/)
+[![Craft CMS](https://img.shields.io/badge/Craft%20CMS-5.12.7%2B-orange.svg)](https://craftcms.com/)
 [![PHP](https://img.shields.io/badge/PHP-8.2%2B-blue.svg)](https://php.net/)
 [![Formie](https://img.shields.io/badge/Formie-4.2.1%2B-purple.svg)](https://verbb.io/craft-plugins/formie)
 [![SMS Manager](https://img.shields.io/badge/SMS%20Manager-5.19.1%2B-green.svg)](https://github.com/LindemannRock/craft-sms-manager)
-[![Logging Library](https://img.shields.io/badge/Logging%20Library-5.21.2%2B-green.svg)](https://github.com/LindemannRock/craft-logging-library)
+[![Logging Library](https://img.shields.io/badge/Logging%20Library-5.21.3%2B-green.svg)](https://github.com/LindemannRock/craft-logging-library)
 [![License](https://img.shields.io/packagist/l/lindemannrock/craft-campaign-manager.svg)](LICENSE.md)
 
 Campaign management for surveys with SMS and email invitations for Craft CMS 5.x.
@@ -62,12 +62,12 @@ Choose **Norwegian Bokmål** as your Craft account language. For custom wording,
 
 ## Requirements
 
-- Craft CMS 5.12.6+
+- Craft CMS 5.12.7+
 - PHP 8.2 or greater
 - [Formie](https://verbb.io/craft-plugins/formie) 4.2.1+ (required by Composer; install in CP)
 - [SMS Manager](https://github.com/LindemannRock/craft-sms-manager) 5.19.1+ (required by Composer; install and enable in Craft for SMS delivery and shared provider transport protection)
-- [Logging Library](https://github.com/LindemannRock/craft-logging-library) 5.21.2+ (required by Composer; install in CP for log viewing)
-- [LindemannRock Plugin Base](https://github.com/LindemannRock/craft-plugin-base) 5.41.1+ (required by Composer)
+- [Logging Library](https://github.com/LindemannRock/craft-logging-library) 5.21.3+ (required by Composer; install in CP for log viewing)
+- [LindemannRock Plugin Base](https://github.com/LindemannRock/craft-plugin-base) 5.43.0+ (required by Composer)
 
 ## Installation
 
