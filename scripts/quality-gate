@@ -19,6 +19,7 @@ if [ "$PACKAGE_ROOT" = "$WORKSPACE_ROOT/plugins/campaign-manager" ] && [ -f "$WO
 fi
 
 IDS=(
+    php-diagnostics
     package-validation
     platform-compatibility
     composer-audit
@@ -28,6 +29,7 @@ IDS=(
     ci-contract
 )
 FAMILIES=(
+    php-compiler
     package-metadata
     platform
     security-audit
@@ -70,6 +72,7 @@ fi
 
 run_normal_constituent() {
     case "$1" in
+        php-diagnostics) composer check-php-diagnostics ;;
         package-validation)
             composer validate --no-plugins --no-check-publish --no-interaction
             ;;
