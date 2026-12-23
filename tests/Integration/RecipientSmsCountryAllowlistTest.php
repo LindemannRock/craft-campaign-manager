@@ -13,6 +13,7 @@ namespace lindemannrock\campaignmanager\tests\Integration;
 use lindemannrock\campaignmanager\CampaignManager;
 use lindemannrock\campaignmanager\controllers\RecipientsController;
 use lindemannrock\campaignmanager\elements\Campaign;
+use lindemannrock\campaignmanager\helpers\PhoneHelper;
 use lindemannrock\campaignmanager\records\RecipientRecord;
 use lindemannrock\campaignmanager\services\SmsService;
 use lindemannrock\campaignmanager\tests\Support\ImportSessionSupport;
@@ -127,6 +128,16 @@ final class RecipientSmsCountryAllowlistTest extends SiteRestrictedUserTestCase
         }
     }
 
+    public function testLocalNumbersUseTheFirstProviderCountryOrTheUnrestrictedFallback(): void
+    {
+        $restricted = $this->seedSmsProvider(['kw', 'AE']);
+        $unrestricted = $this->seedSmsProvider([]);
+
+        // The same digits are valid in both countries, with different destinations.
+        self::assertSame(self::KUWAIT_E164, PhoneHelper::validateWithProvider(self::KUWAIT_LOCAL, $restricted->handle)['e164']);
+        self::assertSame(self::KUWAIT_LOCAL_AS_UAE_E164, PhoneHelper::validateWithProvider(self::KUWAIT_LOCAL, $unrestricted->handle)['e164']);
+    }
+
     public function testAProviderWithNoCountrySelectedAcceptsEveryCountry(): void
     {
         [$siteA] = $this->siteIds(1);
@@ -185,6 +196,19 @@ final class RecipientSmsCountryAllowlistTest extends SiteRestrictedUserTestCase
         // Without a country offered, the form posts none and the number is refused
         $refused = $this->tryToAddRecipientWithPhone($campaign, $siteA, self::KUWAIT_LOCAL, '');
         self::assertSame(['Please select a phone country.'], $refused['variables']['recipient']->getErrors('sms'));
+    }
+
+    public function testTheCsvImportCountsLocalAndInternationalFormsAsOneDestination(): void
+    {
+        [$siteA] = $this->siteIds(1);
+        $campaign = $this->seedCampaignSendingThrough($this->seedSmsProvider(['KW']));
+        $this->actAsUserRestrictedTo([$siteA], self::PERMISSIONS);
+
+        $result = $this->importPhoneRows($campaign, $siteA, [self::KUWAIT_LOCAL, self::KUWAIT_E164], 'KW');
+
+        self::assertSame(1, $result['preview']['summary']['duplicates']);
+        self::assertSame([self::KUWAIT_E164], array_column($result['preview']['duplicateRows'], 'identifier'));
+        self::assertSame([self::KUWAIT_E164], $this->phonesOf($result['created']));
     }
 
     public function testTheCsvImportAcceptsLocalAndForeignNumbersForAProviderWithNoCountrySelected(): void

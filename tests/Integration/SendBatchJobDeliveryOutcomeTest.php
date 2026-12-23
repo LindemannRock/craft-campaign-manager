@@ -96,6 +96,19 @@ final class SendBatchJobDeliveryOutcomeTest extends InvitationDeliveryTestCase
         self::assertSame([$this->siteId], $this->logSiteIds((int)$logs[0]->id));
     }
 
+    public function testTheBatchDeliversToTheCanonicalNumberSavedFromAnInternationalDialPrefix(): void
+    {
+        $campaign = $this->seedDeliverableCampaign();
+        $recipient = $this->seedPendingRecipient($campaign);
+        $recipient->sms = '00 965 9717 6606';
+        self::assertTrue($recipient->save());
+        self::assertSame('+96597176606', RecipientRecord::findOne($recipient->id)?->sms);
+
+        $this->runBatch($this->channelBatch($campaign, [$recipient], self::SMS));
+
+        self::assertSame(['+96597176606'], $this->sentTo(self::SMS));
+    }
+
     public function testAFailedChannelIsCountedWithoutUndoingTheChannelThatWasSent(): void
     {
         $campaign = $this->seedDeliverableCampaign();

@@ -59,6 +59,36 @@ final class PhoneHelperValidateTest extends TestCase
         self::assertSame('+96597176606', $result['e164']);
     }
 
+    public function testParseFailuresGiveTheSameReasonWithAndWithoutCountryEnforcement(): void
+    {
+        foreach ([
+            ['+99912345', 'Invalid country code'],
+            ['+1', 'Not a valid phone number'],
+            ['01144', 'Phone number too short'],
+            ['+9651', 'Phone number too short'],
+            [str_repeat('1', 40), 'Phone number too long'],
+        ] as [$input, $error]) {
+            $expected = ['valid' => false, 'e164' => null, 'error' => $error, 'country' => null];
+            self::assertSame($expected, PhoneHelper::validate($input, 'US'), $input);
+            self::assertSame($expected, PhoneHelper::validateWithCountry($input, 'US'), $input);
+        }
+    }
+
+    public function testDisplayUsesInternationalFormattingAndPreservesUnparseableInput(): void
+    {
+        self::assertSame('+965 9717 6606', PhoneHelper::formatForDisplay('97176606', 'KW'));
+        self::assertSame('+999 12345', PhoneHelper::formatForDisplay('+999 12345', 'KW'));
+        self::assertNull(PhoneHelper::formatForDisplay('  ', 'KW'));
+    }
+
+    public function testInternationalPrefixOverridesTheDefaultRegionForNumberAndCountry(): void
+    {
+        $phone = '00 1 416 555 0123';
+        self::assertTrue(PhoneHelper::isValid($phone, 'KW'));
+        self::assertSame('+14165550123', PhoneHelper::toE164($phone, 'KW'));
+        self::assertSame('CA', PhoneHelper::getCountry($phone, 'KW'));
+    }
+
     public function testTooShortNumberIsRejected(): void
     {
         // libphonenumber rejects this as too short for KW. The exact error
