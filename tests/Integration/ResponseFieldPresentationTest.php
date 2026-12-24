@@ -266,7 +266,7 @@ final class ResponseFieldPresentationTest extends SiteRestrictedUserTestCase
         fwrite($stream, $csv);
         rewind($stream);
         $rows = [];
-        while (($row = fgetcsv($stream)) !== false) {
+        while (($row = fgetcsv($stream, escape: '\\')) !== false) {
             $rows[] = $row;
         }
         fclose($stream);

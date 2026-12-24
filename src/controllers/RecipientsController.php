@@ -975,7 +975,7 @@ class RecipientsController extends Controller
         ];
         $handle = fopen('php://temp', 'r+');
         foreach ($rows as $row) {
-            fputcsv($handle, $row);
+            fputcsv($handle, $row, escape: '\\');
         }
         rewind($handle);
         $content = stream_get_contents($handle);
