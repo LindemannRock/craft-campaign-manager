@@ -406,7 +406,7 @@ class RecipientsController extends Controller
 
         $dateColumns = ['emailSendDate', 'smsSendDate', 'emailOpenDate', 'smsOpenDate', 'dateCreated'];
 
-        CampaignManager::$plugin->activityLogs->log('recipients_exported', [
+        return $this->recipientDownload($rows, $headers, $format, $filename, $dateColumns, 'recipients_exported', [
             'source' => 'manual',
             'summary' => Craft::t('campaign-manager', 'Recipients exported'),
             'details' => [
@@ -421,17 +421,6 @@ class RecipientsController extends Controller
             'siteScope' => ActivityLogRecord::SCOPE_SITES,
             'siteIds' => array_values(array_unique(array_map(static fn(RecipientRecord $recipient): int => (int)$recipient->siteId, $recipients))),
         ]);
-
-        return ExportHelper::dispatchTable(
-            rows: $rows,
-            headers: $headers,
-            format: $format,
-            filename: $filename,
-            dateColumns: $dateColumns,
-            excelOptions: [
-                'sheetTitle' => 'Recipients',
-            ],
-        );
     }
 
     /**
@@ -1957,7 +1946,7 @@ class RecipientsController extends Controller
 
         $dateColumns = ['emailSendDate', 'smsSendDate', 'emailOpenDate', 'smsOpenDate', 'dateCreated'];
 
-        CampaignManager::$plugin->activityLogs->log('campaign_recipients_exported', [
+        return $this->recipientDownload($rows, $headers, $format, $filename, $dateColumns, 'campaign_recipients_exported', [
             'campaignId' => $campaignId,
             'source' => 'manual',
             'summary' => Craft::t('campaign-manager', 'Campaign recipients exported'),
@@ -1970,17 +1959,57 @@ class RecipientsController extends Controller
             'siteScope' => ActivityLogRecord::SCOPE_SITES,
             'siteIds' => [(int)$site->id],
         ]);
+    }
 
-        return ExportHelper::dispatchTable(
-            rows: $rows,
-            headers: $headers,
-            format: $format,
-            filename: $filename,
-            dateColumns: $dateColumns,
-            excelOptions: [
-                'sheetTitle' => 'Recipients',
-            ],
-        );
+    /**
+     * Activity records a prepared download. Leave the shared response ready
+     * for Craft's error handler if preparation or activity logging fails.
+     */
+    private function recipientDownload(
+        array $rows,
+        array $headers,
+        string $format,
+        string $filename,
+        array $dateColumns,
+        string $action,
+        array $context,
+    ): Response {
+        $response = Craft::$app->getResponse();
+        $previous = [$response->format, $response->data, $response->content];
+        $responseHeaders = $response->getHeaders();
+        $previousHeaders = [];
+        foreach (['Content-Type', 'Content-Disposition', 'Cache-Control', 'Pragma', 'Expires'] as $name) {
+            $previousHeaders[$name] = $responseHeaders->get($name, null, false);
+        }
+
+        try {
+            $download = ExportHelper::dispatchTable(
+                rows: $rows,
+                headers: $headers,
+                format: $format,
+                filename: $filename,
+                dateColumns: $dateColumns,
+                excelOptions: ['sheetTitle' => 'Recipients'],
+            );
+            CampaignManager::$plugin->activityLogs->log($action, $context);
+
+            return $download;
+        } catch (\Throwable $exception) {
+            // Trimming may have failed after commit. Only undo response changes.
+            try {
+                [$response->format, $response->data, $response->content] = $previous;
+                foreach ($previousHeaders as $name => $values) {
+                    $responseHeaders->remove($name);
+                    foreach ($values ?? [] as $value) {
+                        $responseHeaders->add($name, $value);
+                    }
+                }
+            } catch (\Throwable $restoreError) {
+                Craft::error($restoreError, __METHOD__);
+            } finally {
+                throw $exception;
+            }
+        }
     }
 
     /**
