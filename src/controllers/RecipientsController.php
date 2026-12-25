@@ -28,6 +28,7 @@ use lindemannrock\campaignmanager\jobs\SendBatchJob;
 use lindemannrock\campaignmanager\records\ActivityLogRecord;
 use lindemannrock\campaignmanager\records\CampaignRecord;
 use lindemannrock\campaignmanager\records\RecipientRecord;
+use lindemannrock\formieratingfield\fields\Rating;
 use verbb\formie\fields\Password;
 use verbb\formie\Formie;
 use yii\web\BadRequestHttpException;
@@ -506,6 +507,8 @@ class RecipientsController extends Controller
             $headers[] = $field->label;
         }
 
+        $isExcel = ExportHelper::normalizeFormat($format) === 'excel';
+
         // Build rows
         $rows = [];
         foreach ($recipients as $recipient) {
@@ -533,6 +536,8 @@ class RecipientsController extends Controller
                         $row[$field->handle] = $labels ? implode(', ', $labels) : '-';
                     } elseif ($fieldValue instanceof \verbb\formie\fields\values\SingleOptionFieldValue) {
                         $row[$field->handle] = $fieldValue->isEmpty() ? '-' : $fieldValue->getDisplayLabel();
+                    } elseif ($isExcel && $field instanceof Rating && (is_float($fieldValue) || is_int($fieldValue))) {
+                        $row[$field->handle] = $fieldValue;
                     } elseif (is_array($fieldValue)) {
                         $row[$field->handle] = implode(', ', $fieldValue);
                     } else {
@@ -577,6 +582,7 @@ class RecipientsController extends Controller
             filename: $filename,
             dateColumns: $dateColumns,
             excelOptions: [
+                'literalStrings' => true,
                 'sheetTitle' => 'Responses',
             ],
         );
@@ -1989,7 +1995,7 @@ class RecipientsController extends Controller
                 format: $format,
                 filename: $filename,
                 dateColumns: $dateColumns,
-                excelOptions: ['sheetTitle' => 'Recipients'],
+                excelOptions: ['sheetTitle' => 'Recipients', 'literalStrings' => true],
             );
             CampaignManager::$plugin->activityLogs->log($action, $context);
 

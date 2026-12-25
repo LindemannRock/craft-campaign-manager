@@ -15,6 +15,8 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use lindemannrock\base\helpers\ExportHelper;
+use lindemannrock\campaignmanager\CampaignManager;
+use lindemannrock\campaignmanager\controllers\AnalyticsController;
 use lindemannrock\campaignmanager\controllers\CampaignsController;
 use lindemannrock\campaignmanager\controllers\RecipientsController;
 use lindemannrock\campaignmanager\elements\Campaign;
@@ -92,6 +94,39 @@ final class ResponseFieldPresentationTest extends SiteRestrictedUserTestCase
         $xlsx = $this->exportResponses($campaign, $siteId, 'excel');
         [$headers, $row] = $this->spreadsheetRows($xlsx);
         $this->assertExportedValues($headers, $row, '-');
+        $values = array_combine($headers, $row);
+        self::assertSame('1E5', $values['Reference']);
+        self::assertSame(0.0, $values['Zero rating']);
+        self::assertSame(3.5, $values['Half rating']);
+    }
+
+    public function testRatingWorkbookKeepsRecipientPhonesAndNumericScores(): void
+    {
+        [$form, $campaign, , $siteId] = $this->responseFixture();
+        $this->actAsUserRestrictedTo([$siteId], [...self::PERMISSIONS, 'campaignManager:viewAnalytics', 'campaignManager:exportAnalytics']);
+        $this->request('POST', [], [
+            'format' => 'xlsx',
+            'scope' => 'ratings',
+            'campaign' => $campaign->id,
+            'siteId' => $siteId,
+            'dateRange' => 'all',
+            'dateBasis' => 'response',
+            'fieldId' => $this->fieldsByHandle($form)['halfRating']->id,
+        ]);
+        $controller = new AnalyticsController('analytics', CampaignManager::$plugin);
+        $bytes = $controller->actionExport()->content;
+        $path = $this->createTrackedTempDirectory('ratings-') . '/ratings.xlsx';
+        self::assertSame(strlen($bytes), file_put_contents($path, $bytes));
+        $book = IOFactory::load($path);
+        try {
+            self::assertSame(3, $book->getSheetCount());
+            self::assertSame(3.5, $book->getSheet(0)->getCell('M2')->getValue());
+            self::assertSame(3.5, $book->getSheet(1)->getCell('D2')->getValue());
+            self::assertSame('+971501234567', $book->getSheet(2)->getCell('E2')->getValue());
+            self::assertSame(3.5, $book->getSheet(2)->getCell('H2')->getValue());
+        } finally {
+            $book->disconnectWorksheets();
+        }
     }
 
     public function testPasswordIsMaskedInResponseDetailsAndEveryDownload(): void
@@ -159,6 +194,7 @@ final class ResponseFieldPresentationTest extends SiteRestrictedUserTestCase
             ['type' => Password::class, 'handle' => 'answeredPassword', 'label' => 'Answered password'],
             ['type' => Password::class, 'handle' => 'blankPassword', 'label' => 'Blank password'],
             'feedback',
+            'reference',
             $this->ratingField('unansweredRating', 'Unanswered rating'),
             $this->ratingField('zeroRating', 'Zero rating'),
             $this->ratingField('positiveRating', 'Positive rating'),
@@ -166,10 +202,11 @@ final class ResponseFieldPresentationTest extends SiteRestrictedUserTestCase
         ]);
         $campaign = $this->seedCampaign($form, ['siteId' => $siteId]);
         $this->ownCampaign((int)$campaign->id);
-        $recipient = $this->seedOwnedRecipient($campaign, $siteId);
+        $recipient = $this->seedOwnedRecipient($campaign, $siteId, ['sms' => '+971501234567']);
         $submission = $this->submitForm($form, (string)$recipient->emailInvitationCode, $siteId, [
             'answeredPassword' => self::PASSWORD,
             'feedback' => 'Readable answer',
+            'reference' => '1E5',
             'zeroRating' => 0,
             'positiveRating' => 4,
             'halfRating' => 3.5,
@@ -287,7 +324,7 @@ final class ResponseFieldPresentationTest extends SiteRestrictedUserTestCase
                 throw new RuntimeException('Failed to write the spreadsheet test fixture.');
             }
             $spreadsheet = IOFactory::load($path);
-            $rows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
+            $rows = $spreadsheet->getActiveSheet()->toArray(null, false, false, false);
             $spreadsheet->disconnectWorksheets();
         } finally {
             if (is_file($path)) {

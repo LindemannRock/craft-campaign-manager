@@ -338,6 +338,8 @@ Formie masks populated Password fields in the Responses tab and in CSV, Excel, a
 3. Choose format (CSV, JSON, or Excel)
 4. Download includes all recipient data and status
 
+Excel keeps phone numbers, names and text answers such as `1E5` as text. In response and ratings workbooks, you can calculate with rating scores, including zero and half points. Campaign analytics shows rates with a percent sign and keeps counts numeric.
+
 ### Export Filenames
 
 Campaign-specific exports use the English campaign title as a lowercase,
@@ -474,6 +476,10 @@ Event::on(
 ```
 
 ## Troubleshooting
+### Why did a phone number lose its plus sign in Excel?
+
+Compare the cell with the recipient record. Older downloads could turn a phone number into a number cell. Update the plugin and its LindemannRock Base dependency together, then download a fresh Excel file. Older workbooks cannot recover the original text. If Excel export rejects a value it cannot preserve, use JSON if enabled.
+
 
 ### Campaign Names Appear in the Wrong Language
 

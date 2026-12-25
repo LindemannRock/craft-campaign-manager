@@ -311,6 +311,7 @@ class AnalyticsController extends Controller
             format: $format,
             filename: $filename,
             excelOptions: [
+                'literalStrings' => true,
                 'sheetTitle' => 'Analytics',
             ],
         );
@@ -409,6 +410,16 @@ class AnalyticsController extends Controller
             $raw = $analyticsService->getRawRatingResponses($campaignId, $effectiveSiteId, $dateRange, $dateBasis, $fieldId);
 
             $normalizedFormat = ExportHelper::normalizeFormat($format);
+            if ($normalizedFormat === 'excel') {
+                // The raw export presents the final rating as text for CSV and JSON.
+                foreach ($raw['rows'] as $index => $row) {
+                    $score = array_key_last($row);
+                    if ($score !== null && is_numeric($row[$score])) {
+                        $raw['rows'][$index][$score] = (float)$row[$score];
+                    }
+                }
+            }
+
             $filenameExtension = $normalizedFormat === 'csv' ? 'zip' : ExportHelper::extensionForFormat($format);
             $outputFilenameParts = $normalizedFormat === 'csv' ? array_merge($filenameParts, ['csv']) : $filenameParts;
             $filename = ExportHelper::filename($settings, $outputFilenameParts, $filenameExtension);
@@ -423,6 +434,7 @@ class AnalyticsController extends Controller
                 [
                     'key' => 'summary',
                     'title' => Craft::t('campaign-manager', 'Summary'),
+                    'options' => ['literalStrings' => true],
                     'filename' => "summary-{$suffix}.csv",
                     'headers' => $summary['headers'],
                     'rows' => $summary['rows'],
@@ -430,6 +442,7 @@ class AnalyticsController extends Controller
                 [
                     'key' => 'perCampaign',
                     'title' => Craft::t('campaign-manager', 'Per Campaign'),
+                    'options' => ['literalStrings' => true],
                     'filename' => "per-campaign-{$suffix}.csv",
                     'headers' => $perCampaign['headers'],
                     'rows' => $perCampaign['rows'],
@@ -437,6 +450,7 @@ class AnalyticsController extends Controller
                 [
                     'key' => 'rawResponses',
                     'title' => Craft::t('campaign-manager', 'Raw Responses'),
+                    'options' => ['literalStrings' => true],
                     'filename' => "raw-responses-{$suffix}.csv",
                     'headers' => $raw['headers'],
                     'rows' => $raw['rows'],

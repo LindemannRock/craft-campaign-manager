@@ -60,7 +60,7 @@ final class RecipientExportActivityTest extends SiteRestrictedUserTestCase
         $campaign = $this->seedOwnedCampaign();
         $this->campaign = (int)$campaign->id;
         foreach ([$this->site, $this->second, $this->hidden] as $site) {
-            $this->seedOwnedRecipient($campaign, $site, ['name' => 'Member ' . $site]);
+            $this->seedOwnedRecipient($campaign, $site, ['name' => 'Member ' . $site, 'sms' => '+971501234567']);
         }
         $this->actAsUserRestrictedTo([$this->site, $this->second], self::PERMISSIONS);
         $settings = CampaignManager::$plugin->getSettings();
@@ -321,7 +321,11 @@ final class RecipientExportActivityTest extends SiteRestrictedUserTestCase
                     $book = IOFactory::load($path);
                     try {
                         self::assertSame('Recipients', $book->getActiveSheet()->getTitle());
-                        $rows = $book->getActiveSheet()->toArray();
+                        $rows = $book->getActiveSheet()->toArray(null, false, false);
+                        self::assertSame(
+                            array_fill(0, count($sites), '+971501234567'),
+                            array_column(array_slice($rows, 1), $specific ? 3 : 2),
+                        );
                     } finally {
                         $book->disconnectWorksheets();
                     }
