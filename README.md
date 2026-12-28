@@ -3,7 +3,7 @@
 [![Latest Version](https://img.shields.io/packagist/v/lindemannrock/craft-campaign-manager.svg)](https://packagist.org/packages/lindemannrock/craft-campaign-manager)
 [![Craft CMS](https://img.shields.io/badge/Craft%20CMS-5.12.7%2B-orange.svg)](https://craftcms.com/)
 [![PHP](https://img.shields.io/badge/PHP-8.2%2B-blue.svg)](https://php.net/)
-[![Formie](https://img.shields.io/badge/Formie-4.6.1%2B-purple.svg)](https://verbb.io/craft-plugins/formie)
+[![Formie](https://img.shields.io/badge/Formie-4.7.0%2B-purple.svg)](https://verbb.io/craft-plugins/formie)
 [![SMS Manager](https://img.shields.io/badge/SMS%20Manager-5.19.1%2B-green.svg)](https://github.com/LindemannRock/craft-sms-manager)
 [![Logging Library](https://img.shields.io/badge/Logging%20Library-5.21.3%2B-green.svg)](https://github.com/LindemannRock/craft-logging-library)
 [![License](https://img.shields.io/packagist/l/lindemannrock/craft-campaign-manager.svg)](LICENSE.md)
@@ -64,11 +64,15 @@ Choose **Norwegian Bokmål** as your Craft account language. For custom wording,
 
 - Craft CMS 5.12.7+
 - PHP 8.2 or greater
-- [Formie](https://verbb.io/craft-plugins/formie) 4.6.1+ (required by Composer; install in CP)
+- [Formie](https://verbb.io/craft-plugins/formie) 4.7.0+ (required by Composer; install in CP)
 - [libphonenumber for PHP](https://github.com/giggsey/libphonenumber-for-php) 9.0.46 or later in the 9.x series (installed by Composer for recipient phone validation). Choose a Formie release that also supports this range.
 - [SMS Manager](https://github.com/LindemannRock/craft-sms-manager) 5.19.1+ (required by Composer; install and enable in Craft for SMS delivery and shared provider transport protection)
 - [Logging Library](https://github.com/LindemannRock/craft-logging-library) 5.21.3+ (required by Composer; install in CP for log viewing)
 - [LindemannRock Plugin Base](https://github.com/LindemannRock/craft-plugin-base) 5.43.0+ (required by Composer)
+
+## Upgrading to Formie 4.7.0
+
+If you previously disabled a field type, preview existing forms before going live. Formie now keeps saved fields of that type on the form, so inputs that were hidden may reappear. Disabling the type prevents editors from adding new fields of that type. Remove any unwanted fields from the form itself. Preview campaign forms before sending invitations.
 
 ## Installation
 
