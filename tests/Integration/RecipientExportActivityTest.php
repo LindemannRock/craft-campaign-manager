@@ -35,7 +35,7 @@ use yii\web\HeaderCollection;
 /**
  * A recipient export records the prepared file and its contributing sites.
  *
- * @since 5.18.0
+ * @since 5.17.3
  */
 #[CoversClass(RecipientsController::class)]
 #[CoversClass(ActivityLogsService::class)]
