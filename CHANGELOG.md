@@ -1,5 +1,21 @@
 # Changelog
 
+## [5.17.3](https://github.com/LindemannRock/craft-campaign-manager/compare/v5.17.2...v5.17.3) - 2026-12-29
+
+
+### Fixed
+
+* **cp:** display Norwegian Bokmål for Craft accounts ([3bc5a04](https://github.com/LindemannRock/craft-campaign-manager/commit/3bc5a04fb1c9e37e2bea7feb512dd351786ccef1))
+* **cp:** preserve header action order on narrow screens ([326500f](https://github.com/LindemannRock/craft-campaign-manager/commit/326500fbddf8e16d836daca3919e034c2020cdff))
+* **deps:** require Base 5.44.0 and Logging Library 5.21.4 ([309e02c](https://github.com/LindemannRock/craft-campaign-manager/commit/309e02c2f3410c2149809ea00c1da3ec705cdbd9))
+* **deps:** require Craft 5.12.7 ([02d0ea1](https://github.com/LindemannRock/craft-campaign-manager/commit/02d0ea1e4e45bd302215e391143c685492196d52))
+* **deps:** require Formie 4.7.0 ([ab294e4](https://github.com/LindemannRock/craft-campaign-manager/commit/ab294e4541cfe057d2ff2256b5a5d15a716122be))
+* **deps:** require libphonenumber 9.0.46 ([82083b3](https://github.com/LindemannRock/craft-campaign-manager/commit/82083b3629566fd96f7e58156c0306a70e0b0764))
+* **deps:** require SMS Manager 5.19.2 ([7f8a530](https://github.com/LindemannRock/craft-campaign-manager/commit/7f8a530f5aa45094f2bf7c25b20c9b3f72de13eb))
+* **import-export:** preserve CSV escaping explicitly in the sample and test reader ([70a231d](https://github.com/LindemannRock/craft-campaign-manager/commit/70a231df4ef94a7edf5de710001576153eaa84a2))
+* **import-export:** preserve Excel text and numeric rating scores ([c46a1f7](https://github.com/LindemannRock/craft-campaign-manager/commit/c46a1f7611d94e50d9d64cf61986ebf5fc049769))
+* **recipients:** record export activity after preparing the download ([525c06b](https://github.com/LindemannRock/craft-campaign-manager/commit/525c06bec5cbe7aa4a0f5e67058368e0d3e20e1e))
+
 ## [5.17.2](https://github.com/LindemannRock/craft-campaign-manager/compare/v5.17.1...v5.17.2) - 2026-12-15
 
 
